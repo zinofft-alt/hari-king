@@ -1,0 +1,2929 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="بروفيلات QC">
+<meta name="theme-color" content="#0f0f1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="بروفيلات QC">
+<title>مراقبة جودة البروفيلات</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+/* ============================================================
+   DESIGN TOKENS
+   ============================================================ */
+:root {
+  --bg:        #0f0f1a;
+  --surface:   #1a1a2e;
+  --surface2:  #222240;
+  --surface3:  #2a2a50;
+  --accent:    #4f8ef7;
+  --accent2:   #7c5cfc;
+  --gold:      #f0a500;
+  --teal:      #3dd68c;
+  --danger:    #f75454;
+  --warn:      #f0a500;
+  --text:      #f0f0f8;
+  --text2:     #9090b8;
+  --border:    rgba(255,255,255,0.08);
+  --border2:   rgba(79,142,247,0.3);
+  --r:         14px;
+  --r-sm:      9px;
+  --shadow:    0 4px 24px rgba(0,0,0,0.45);
+}
+
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden;}
+button{font-family:inherit;cursor:pointer;border:none;outline:none;}
+input,textarea,select{font-family:inherit;outline:none;}
+::-webkit-scrollbar{width:0;}
+
+/* ============================================================
+   APP SHELL
+   ============================================================ */
+#app{height:100dvh;display:flex;flex-direction:column;}
+
+/* ============================================================
+   TOP HEADER (shared)
+   ============================================================ */
+.top-header{
+  background:var(--surface);border-bottom:1px solid var(--border);
+  padding-top:env(safe-area-inset-top,0);flex-shrink:0;
+}
+.top-header-inner{
+  display:flex;align-items:center;justify-content:space-between;padding:12px 16px;
+}
+.app-logo{display:flex;align-items:center;gap:9px;}
+.app-logo-icon{
+  width:32px;height:32px;border-radius:8px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;font-size:17px;
+}
+.app-logo h1{font-size:17px;font-weight:700;letter-spacing:-.3px;}
+.header-actions{display:flex;align-items:center;gap:8px;}
+.hdr-btn{
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--text2);border-radius:var(--r-sm);
+  padding:6px 11px;font-size:13px;font-weight:600;
+  display:flex;align-items:center;gap:5px;
+}
+.hdr-btn.green{background:rgba(61,214,140,.15);border-color:rgba(61,214,140,.3);color:var(--teal);}
+.hdr-btn.blue{background:rgba(79,142,247,.15);border-color:var(--border2);color:var(--accent);}
+.hdr-btn:active{opacity:.7;}
+
+/* ============================================================
+   BOTTOM NAV
+   ============================================================ */
+.bottom-nav{
+  display:flex;background:var(--surface);border-top:1px solid var(--border);
+  padding-bottom:env(safe-area-inset-bottom,0);flex-shrink:0;
+}
+.nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  gap:3px;padding:10px 0;background:none;border:none;
+  color:var(--text2);font-size:10px;font-weight:500;transition:color .15s;
+}
+.nav-item.active{color:var(--accent);}
+.nav-item .nav-icon{font-size:22px;line-height:1;}
+.nav-item .nav-label{font-size:10px;}
+
+/* ============================================================
+   SCREENS
+   ============================================================ */
+.screen{display:none;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;flex-direction:column;}
+.screen.active{display:flex;}
+
+/* ============================================================
+   SEARCH BAR
+   ============================================================ */
+.search-wrap{padding:10px 16px 12px;background:var(--surface);border-bottom:1px solid var(--border);}
+.search-wrap input{
+  width:100%;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--r-sm);color:var(--text);font-size:15px;
+  padding:9px 14px 9px 38px;direction:rtl;
+}
+.search-wrap input::placeholder{color:var(--text2);}
+.search-wrap{position:relative;}
+.search-icon{position:absolute;left:28px;top:50%;transform:translateY(-50%);
+  color:var(--text2);font-size:15px;pointer-events:none;}
+
+/* ============================================================
+   PROFILE CARDS (list)
+   ============================================================ */
+.profile-list{padding:12px 16px;display:flex;flex-direction:column;gap:10px;}
+.p-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:13px;
+  display:flex;align-items:center;gap:13px;
+  cursor:pointer;transition:background .12s;position:relative;overflow:hidden;
+}
+.p-card:active{background:var(--surface2);}
+.p-card::after{
+  content:'';position:absolute;right:0;top:0;bottom:0;width:3px;
+  background:linear-gradient(to bottom,var(--accent),var(--accent2));
+  border-radius:0 var(--r) var(--r) 0;
+}
+.p-thumb{
+  width:60px;height:60px;border-radius:10px;object-fit:cover;
+  flex-shrink:0;background:var(--surface2);border:1px solid var(--border);
+}
+.p-thumb-ph{
+  width:60px;height:60px;border-radius:10px;flex-shrink:0;
+  background:var(--surface2);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-size:24px;
+}
+.p-info{flex:1;min-width:0;}
+.p-name{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;}
+.p-ref{font-size:12px;color:var(--accent);margin-bottom:2px;}
+.p-meta{font-size:11px;color:var(--text2);}
+.p-press-badge{
+  position:absolute;top:8px;left:10px;
+  font-size:10px;font-weight:700;
+  background:rgba(79,142,247,.2);color:var(--accent);
+  padding:2px 7px;border-radius:20px;border:1px solid var(--border2);
+}
+.p-eng-dot{
+  position:absolute;bottom:8px;left:10px;
+  font-size:10px;color:var(--teal);
+  background:rgba(61,214,140,.12);padding:2px 7px;border-radius:20px;
+  border:1px solid rgba(61,214,140,.25);
+}
+
+/* ============================================================
+   EMPTY STATE
+   ============================================================ */
+.empty-state{
+  flex:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;
+  padding:40px 24px;text-align:center;
+}
+.empty-icon{font-size:64px;opacity:.18;}
+.empty-title{font-size:19px;font-weight:600;}
+.empty-sub{font-size:14px;color:var(--text2);line-height:1.6;}
+
+/* ============================================================
+   FAB
+   ============================================================ */
+.fab{
+  position:fixed;bottom:calc(70px + env(safe-area-inset-bottom,0px));left:18px;
+  width:56px;height:56px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;font-size:28px;
+  box-shadow:0 5px 18px rgba(79,142,247,.5);
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .15s;z-index:10;
+}
+.fab:active{transform:scale(.9);}
+
+/* ============================================================
+   SUB-SCREEN HEADER
+   ============================================================ */
+.sub-header{
+  display:flex;align-items:center;gap:10px;
+  padding:12px 16px;background:var(--surface);
+  border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.back-btn{
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--accent);border-radius:var(--r-sm);
+  padding:7px 13px;font-size:14px;font-weight:600;
+  display:flex;align-items:center;gap:5px;
+}
+.back-btn:active{opacity:.7;}
+.sub-title{font-size:16px;font-weight:700;flex:1;}
+
+/* ============================================================
+   FORM
+   ============================================================ */
+.form-body{padding:14px 16px;display:flex;flex-direction:column;gap:13px;
+  padding-bottom:calc(30px + env(safe-area-inset-bottom,0px));}
+
+.field-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+.field-row{display:flex;align-items:center;gap:11px;padding:12px 14px;border-bottom:1px solid var(--border);}
+.field-row:last-child{border-bottom:none;}
+.field-icon{font-size:18px;width:24px;text-align:center;flex-shrink:0;}
+.field-inner{flex:1;display:flex;flex-direction:column;gap:2px;}
+.field-label{font-size:11px;color:var(--text2);font-weight:500;}
+.field-label span{color:var(--danger);}
+.field-row input,.field-row textarea,.field-row select{
+  background:transparent;border:none;color:var(--text);
+  font-size:15px;width:100%;direction:rtl;
+}
+.field-row select{-webkit-appearance:none;appearance:none;}
+.field-row select option{background:var(--surface2);color:var(--text);}
+.field-row textarea{resize:none;height:65px;line-height:1.5;padding-top:2px;}
+.field-row input::placeholder,.field-row textarea::placeholder{color:rgba(144,144,184,.45);}
+
+/* ============================================================
+   PHOTO ZONE
+   ============================================================ */
+.photo-zone{
+  background:var(--surface);border:2px dashed var(--border2);
+  border-radius:var(--r);min-height:180px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;position:relative;overflow:hidden;
+}
+.photo-zone img.pz-preview{
+  width:100%;height:100%;object-fit:cover;
+  position:absolute;top:0;left:0;border-radius:calc(var(--r) - 2px);
+}
+.pz-overlay{
+  position:relative;z-index:1;display:flex;flex-direction:column;
+  align-items:center;gap:8px;padding:16px;text-align:center;
+}
+.photo-zone.has-photo .pz-overlay{
+  background:rgba(0,0,0,.6);border-radius:var(--r-sm);padding:10px 16px;
+}
+.pz-icon{font-size:42px;opacity:.35;}
+.pz-label{font-size:14px;color:var(--text2);}
+.pz-btns{display:flex;gap:9px;margin-top:4px;}
+.pz-btn{
+  background:var(--accent);color:#fff;border-radius:var(--r-sm);
+  padding:8px 16px;font-size:13px;font-weight:600;
+  display:flex;align-items:center;gap:5px;
+}
+.pz-btn.sec{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+input[type=file]{display:none;}
+
+/* ============================================================
+   SAVE BUTTON
+   ============================================================ */
+.save-btn{
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;border-radius:var(--r);padding:14px;
+  font-size:16px;font-weight:700;width:100%;
+  box-shadow:0 4px 14px rgba(79,142,247,.4);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  transition:opacity .15s;
+}
+.save-btn:disabled{opacity:.38;cursor:not-allowed;}
+.save-btn:active:not(:disabled){opacity:.82;}
+
+/* ============================================================
+   DETAIL SCREEN
+   ============================================================ */
+.detail-img{width:100%;max-height:250px;object-fit:contain;background:var(--surface);}
+.detail-img-ph{width:100%;height:180px;background:var(--surface);
+  display:flex;align-items:center;justify-content:center;font-size:56px;opacity:.15;}
+.detail-body{padding:14px 16px;display:flex;flex-direction:column;gap:13px;
+  padding-bottom:calc(30px + env(safe-area-inset-bottom,0px));}
+.info-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+.info-row{display:flex;align-items:flex-start;gap:11px;padding:12px 14px;border-bottom:1px solid var(--border);}
+.info-row:last-child{border-bottom:none;}
+.info-icon{font-size:17px;width:24px;text-align:center;flex-shrink:0;padding-top:1px;}
+.info-content{flex:1;}
+.info-lbl{font-size:11px;color:var(--text2);margin-bottom:2px;}
+.info-val{font-size:15px;line-height:1.4;}
+.badge-ref{
+  display:inline-flex;align-items:center;gap:4px;
+  background:rgba(79,142,247,.15);color:var(--accent);
+  padding:3px 10px;border-radius:20px;font-size:14px;font-weight:600;
+  border:1px solid var(--border2);
+}
+.badge-press{
+  display:inline-flex;align-items:center;gap:4px;
+  background:rgba(240,165,0,.12);color:var(--gold);
+  padding:3px 10px;border-radius:20px;font-size:13px;font-weight:600;
+  border:1px solid rgba(240,165,0,.3);
+}
+.action-row{display:flex;gap:10px;}
+.act-btn{
+  flex:1;border-radius:var(--r);padding:12px;
+  font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.act-btn.edit{background:rgba(79,142,247,.12);border:1px solid var(--border2);color:var(--accent);}
+.act-btn.del{background:rgba(247,84,84,.1);border:1px solid rgba(247,84,84,.3);color:var(--danger);}
+.act-btn.eng{background:rgba(61,214,140,.1);border:1px solid rgba(61,214,140,.28);color:var(--teal);}
+.act-btn:active{opacity:.7;}
+
+/* ============================================================
+   ENGINEERING REFS SCREEN
+   ============================================================ */
+.eng-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  overflow:hidden;margin:0 16px 10px;
+}
+.eng-card-header{
+  padding:12px 14px;display:flex;align-items:center;gap:10px;
+  border-bottom:1px solid var(--border);
+}
+.eng-card-icon{
+  width:38px;height:38px;border-radius:8px;
+  background:rgba(61,214,140,.12);border:1px solid rgba(61,214,140,.25);
+  display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;
+}
+.eng-card-title{font-size:15px;font-weight:600;}
+.eng-card-sub{font-size:12px;color:var(--text2);margin-top:2px;}
+.eng-card-body{padding:12px 14px;display:flex;flex-direction:column;gap:10px;}
+.eng-row{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.eng-key{font-size:13px;color:var(--text2);}
+.eng-val{font-size:14px;font-weight:500;text-align:left;}
+.dxf-img{width:100%;max-height:160px;object-fit:contain;border-radius:var(--r-sm);
+  background:var(--surface2);border:1px solid var(--border);}
+.eng-actions{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border);}
+.eng-act{
+  flex:1;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--r-sm);padding:9px;font-size:13px;font-weight:600;
+  color:var(--text2);display:flex;align-items:center;justify-content:center;gap:5px;
+}
+.eng-act.primary{background:rgba(61,214,140,.12);border-color:rgba(61,214,140,.28);color:var(--teal);}
+.eng-act:active{opacity:.7;}
+.eng-list-top{padding:12px 16px;display:flex;gap:9px;align-items:center;}
+.eng-filter-btn{
+  background:var(--surface2);border:1px solid var(--border);border-radius:20px;
+  padding:6px 14px;font-size:13px;color:var(--text2);font-weight:500;
+}
+.eng-filter-btn.active{background:rgba(61,214,140,.15);border-color:rgba(61,214,140,.3);color:var(--teal);}
+
+/* ============================================================
+   SCAN SCREEN — ACTIVE
+   ============================================================ */
+.scan-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:14px 16px;display:flex;flex-direction:column;gap:14px;
+  padding-bottom:calc(30px + env(safe-area-inset-bottom,0px));}
+
+/* capture zone */
+.scan-capture-zone{
+  background:var(--surface);border:2px dashed var(--border2);
+  border-radius:var(--r);min-height:220px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;position:relative;overflow:hidden;
+}
+.scan-capture-zone img.sc-preview{
+  width:100%;height:100%;object-fit:cover;
+  position:absolute;top:0;left:0;border-radius:calc(var(--r)-2px);
+}
+.sc-overlay{
+  position:relative;z-index:1;display:flex;flex-direction:column;
+  align-items:center;gap:10px;padding:20px;text-align:center;
+}
+.scan-capture-zone.has-img .sc-overlay{
+  background:rgba(0,0,0,.6);border-radius:var(--r-sm);padding:10px 16px;
+}
+.sc-icon{font-size:52px;opacity:.3;}
+.sc-label{font-size:14px;color:var(--text2);}
+.sc-btns{display:flex;gap:9px;margin-top:4px;}
+.sc-btn{
+  background:var(--accent);color:#fff;border-radius:var(--r-sm);
+  padding:10px 18px;font-size:14px;font-weight:600;
+  display:flex;align-items:center;gap:6px;
+}
+.sc-btn.sec{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+
+/* scan action btn */
+.scan-go-btn{
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;border-radius:var(--r);padding:14px;
+  font-size:16px;font-weight:700;width:100%;
+  box-shadow:0 4px 14px rgba(79,142,247,.4);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.scan-go-btn:disabled{opacity:.35;cursor:not-allowed;}
+.scan-go-btn:active:not(:disabled){opacity:.82;}
+
+/* spinner */
+.scan-spinner{
+  display:none;flex-direction:column;align-items:center;gap:14px;
+  padding:28px 16px;text-align:center;
+}
+.scan-spinner.show{display:flex;}
+.spin-ring{
+  width:54px;height:54px;border-radius:50%;
+  border:4px solid var(--border2);border-top-color:var(--accent);
+  animation:spin .85s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+.spin-label{font-size:14px;color:var(--text2);}
+
+/* results */
+.scan-results{display:flex;flex-direction:column;gap:10px;}
+.scan-result-title{font-size:13px;font-weight:700;color:var(--text2);
+  text-transform:uppercase;letter-spacing:.6px;padding:0 2px;}
+.match-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  display:flex;align-items:center;gap:13px;padding:12px;cursor:pointer;
+  transition:background .12s;position:relative;overflow:hidden;
+}
+.match-card:active{background:var(--surface2);}
+.match-card::after{
+  content:'';position:absolute;right:0;top:0;bottom:0;width:3px;
+  border-radius:0 var(--r) var(--r) 0;
+}
+.match-card.rank-1::after{background:linear-gradient(to bottom,#f0a500,#f75454);}
+.match-card.rank-2::after{background:linear-gradient(to bottom,var(--accent),var(--accent2));}
+.match-card.rank-3::after{background:linear-gradient(to bottom,var(--teal),var(--accent));}
+.match-rank{
+  font-size:22px;font-weight:900;width:32px;text-align:center;flex-shrink:0;
+}
+.rank-1 .match-rank{color:var(--gold);}
+.rank-2 .match-rank{color:var(--accent);}
+.rank-3 .match-rank{color:var(--teal);}
+.match-thumb{
+  width:56px;height:56px;border-radius:9px;object-fit:cover;
+  flex-shrink:0;background:var(--surface2);border:1px solid var(--border);
+}
+.match-thumb-ph{
+  width:56px;height:56px;border-radius:9px;flex-shrink:0;
+  background:var(--surface2);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+}
+.match-info{flex:1;min-width:0;}
+.match-name{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;}
+.match-ref{font-size:12px;color:var(--accent);margin-bottom:2px;}
+.match-score{font-size:12px;color:var(--text2);}
+.match-score span{font-weight:700;color:var(--teal);}
+
+/* no results */
+.scan-no-profiles{
+  background:rgba(240,165,0,.1);border:1px solid rgba(240,165,0,.28);
+  border-radius:var(--r);padding:16px;text-align:center;color:var(--gold);font-size:14px;
+}
+
+/* tip */
+.scan-tip{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  padding:13px 14px;font-size:13px;color:var(--text2);line-height:1.6;
+  display:flex;gap:10px;align-items:flex-start;
+}
+.scan-tip-icon{font-size:18px;flex-shrink:0;}
+
+/* ============================================================
+   SETTINGS / BACKUP SCREEN
+   ============================================================ */
+.settings-body{padding:14px 16px;display:flex;flex-direction:column;gap:13px;
+  padding-bottom:calc(30px + env(safe-area-inset-bottom,0px));}
+.setting-section-title{font-size:12px;font-weight:700;color:var(--text2);
+  text-transform:uppercase;letter-spacing:.8px;padding:0 4px;}
+.setting-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+.setting-row{
+  display:flex;align-items:center;gap:12px;padding:14px;
+  border-bottom:1px solid var(--border);cursor:pointer;
+}
+.setting-row:last-child{border-bottom:none;}
+.setting-row:active{background:var(--surface2);}
+.setting-icon{
+  width:36px;height:36px;border-radius:9px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:19px;
+}
+.si-green{background:rgba(61,214,140,.15);}
+.si-blue{background:rgba(79,142,247,.15);}
+.si-gold{background:rgba(240,165,0,.15);}
+.si-red{background:rgba(247,84,84,.12);}
+.setting-info{flex:1;}
+.setting-title{font-size:15px;font-weight:600;margin-bottom:2px;}
+.setting-desc{font-size:12px;color:var(--text2);line-height:1.4;}
+.setting-arrow{color:var(--text2);font-size:15px;}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.stat-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px;text-align:center;}
+.stat-num{font-size:28px;font-weight:700;color:var(--accent);}
+.stat-lbl{font-size:12px;color:var(--text2);margin-top:3px;}
+.storage-bar-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px;}
+.storage-bar-title{font-size:13px;font-weight:600;margin-bottom:10px;display:flex;justify-content:space-between;}
+.storage-bar-bg{background:var(--surface2);border-radius:20px;height:8px;overflow:hidden;}
+.storage-bar-fill{height:100%;border-radius:20px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s;}
+
+/* ============================================================
+   MODAL & TOAST
+   ============================================================ */
+.modal-overlay{
+  display:none;position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.72);backdrop-filter:blur(4px);
+  align-items:flex-end;justify-content:center;
+}
+.modal-overlay.open{display:flex;}
+.modal{
+  background:var(--surface);border-radius:var(--r) var(--r) 0 0;
+  border:1px solid var(--border);
+  padding:22px 18px calc(22px + env(safe-area-inset-bottom,0px));
+  width:100%;max-width:480px;animation:slideUp .22s ease;
+}
+@keyframes slideUp{from{transform:translateY(36px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal h3{font-size:18px;font-weight:700;margin-bottom:8px;}
+.modal p{color:var(--text2);font-size:14px;line-height:1.55;margin-bottom:18px;}
+.modal-btns{display:flex;gap:10px;}
+.m-cancel{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--r);padding:13px;font-size:15px;}
+.m-confirm{flex:1;background:var(--danger);color:#fff;border-radius:var(--r);padding:13px;font-size:15px;font-weight:700;}
+.m-confirm.blue{background:var(--accent);}
+.m-cancel:active,.m-confirm:active{opacity:.75;}
+
+.toast{
+  position:fixed;bottom:calc(75px + env(safe-area-inset-bottom,0px));
+  left:50%;transform:translateX(-50%) translateY(70px);
+  background:var(--teal);color:#fff;padding:11px 22px;border-radius:var(--r);
+  font-size:14px;font-weight:600;z-index:300;transition:transform .28s,opacity .28s;
+  opacity:0;pointer-events:none;white-space:nowrap;box-shadow:var(--shadow);
+}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+.toast.error{background:var(--danger);}
+.toast.warn{background:var(--warn);}
+
+/* ============================================================
+   MIGRATION BANNER
+   ============================================================ */
+.migrate-banner{
+  margin:12px 16px 0;background:rgba(240,165,0,.1);
+  border:1px solid rgba(240,165,0,.3);border-radius:var(--r);
+  padding:12px 14px;display:flex;align-items:center;gap:10px;
+}
+.migrate-banner p{flex:1;font-size:13px;color:var(--gold);line-height:1.4;}
+.migrate-banner button{background:var(--gold);color:#000;border-radius:var(--r-sm);
+  padding:7px 13px;font-size:13px;font-weight:700;flex-shrink:0;}
+
+/* install banner */
+.install-banner{
+  margin:10px 16px 0;background:rgba(79,142,247,.1);border:1px solid var(--border2);
+  border-radius:var(--r);padding:11px 13px;
+  display:flex;align-items:center;gap:10px;
+}
+.install-banner p{flex:1;font-size:12px;color:var(--text2);line-height:1.5;}
+.install-banner strong{color:var(--text);display:block;margin-bottom:2px;font-size:13px;}
+.ib-close{color:var(--text2);font-size:18px;padding:4px;cursor:pointer;}
+
+/* ── toggle-row ── */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;
+  padding:11px 14px;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);cursor:pointer;}
+.toggle-row:active{background:var(--surface2);}
+.toggle-label{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;}
+.toggle-icon{font-size:18px;}
+.toggle-sub{font-size:11px;color:var(--text2);font-weight:400;margin-top:1px;}
+.sw{width:42px;height:24px;border-radius:12px;background:var(--surface3);
+  border:1px solid var(--border);position:relative;transition:background .2s;flex-shrink:0;}
+.sw.on{background:var(--accent);}
+.sw-knob{width:18px;height:18px;border-radius:50%;background:#fff;
+  position:absolute;top:2px;right:2px;transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.4);}
+.sw.on .sw-knob{transform:translateX(-18px);}
+/* خرجات */
+.exits-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 14px 14px;}
+.exit-chip{border:1px solid var(--border);border-radius:var(--r-sm);
+  padding:9px 6px;text-align:center;cursor:pointer;transition:all .15s;background:var(--surface2);}
+.exit-chip.sel{background:rgba(79,142,247,.18);border-color:var(--border2);color:var(--accent);}
+.exit-chip .ec-num{font-size:18px;font-weight:700;}
+.exit-chip .ec-lbl{font-size:10px;color:var(--text2);margin-top:2px;}
+/* تفوتات */
+.gap-section{padding:10px 14px 14px;border-top:1px solid var(--border);}
+.gap-title{font-size:12px;color:var(--text2);font-weight:600;margin-bottom:8px;
+  display:flex;align-items:center;gap:6px;}
+.gap-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.gap-ref-badge{background:rgba(61,214,140,.15);color:var(--teal);
+  border:1px solid rgba(61,214,140,.3);border-radius:20px;
+  padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap;}
+.gap-inp-wrap{flex:1;display:flex;align-items:center;gap:6px;
+  background:var(--surface3);border:1px solid var(--border);border-radius:var(--r-sm);padding:7px 10px;}
+.gap-inp-wrap input{background:transparent;border:none;color:var(--text);
+  font-size:15px;width:100%;direction:ltr;text-align:center;}
+.gap-unit{font-size:12px;color:var(--text2);white-space:nowrap;}
+/* badge في القائمة */
+.badge-exits{display:inline-flex;align-items:center;gap:3px;
+  background:rgba(124,92,252,.15);color:var(--accent2);
+  padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;
+  border:1px solid rgba(124,92,252,.3);}
+/* تفوتات في التفاصيل */
+.gaps-display{display:flex;flex-direction:column;gap:6px;margin-top:6px;}
+.gap-disp-row{display:flex;align-items:center;justify-content:space-between;
+  background:var(--surface2);border-radius:var(--r-sm);padding:7px 12px;}
+.gap-disp-label{font-size:13px;color:var(--text2);}
+.gap-disp-val{font-size:14px;font-weight:600;color:var(--gold);}
+
+
+/* ── eng photo zone ── */
+.eng-photo-zone{
+  border:2px dashed rgba(79,142,247,.35);border-radius:var(--r-sm);
+  min-height:100px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:6px;
+  cursor:pointer;position:relative;overflow:hidden;
+  background:var(--surface2);transition:border-color .15s;
+}
+.eng-photo-zone:active{border-color:var(--accent);}
+.eng-photo-zone.has-img{border-style:solid;border-color:rgba(61,214,140,.4);}
+.eng-photo-zone img.epz-preview{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;border-radius:calc(var(--r-sm) - 2px);
+}
+.eng-photo-zone .epz-lbl{
+  font-size:11px;color:var(--text2);text-align:center;
+  position:relative;z-index:1;padding:0 6px;
+}
+.eng-photo-zone.has-img .epz-lbl{
+  background:rgba(0,0,0,.6);border-radius:4px;
+  padding:3px 8px;color:#fff;
+}
+
+
+/* ── day filter bar ── */
+.day-filter-bar{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 16px 10px;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  overflow-x:auto;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none;flex-shrink:0;
+}
+.day-filter-bar::-webkit-scrollbar{display:none;}
+.df-btn{
+  flex-shrink:0;border:1px solid var(--border);border-radius:20px;
+  padding:6px 14px;font-size:13px;font-weight:500;
+  background:var(--surface2);color:var(--text2);
+  white-space:nowrap;transition:all .15s;cursor:pointer;
+}
+.df-btn.active{
+  background:rgba(79,142,247,.18);border-color:var(--border2);
+  color:var(--accent);font-weight:700;
+}
+.df-btn.today{
+  background:rgba(61,214,140,.12);border-color:rgba(61,214,140,.3);
+  color:var(--teal);
+}
+.df-btn.today.active{
+  background:rgba(61,214,140,.25);border-color:rgba(61,214,140,.5);
+}
+
+
+/* ── notes chips ── */
+.notes-chips{display:flex;flex-direction:column;gap:0;border-bottom:1px solid var(--border);}
+.note-chip{
+  display:flex;align-items:center;gap:10px;padding:11px 14px;
+  cursor:pointer;transition:background .12s;border-bottom:1px solid var(--border);
+  position:relative;
+}
+.note-chip:last-child{border-bottom:none;}
+.note-chip:active{background:var(--surface2);}
+.note-chip-radio{
+  width:20px;height:20px;border-radius:50%;border:2px solid var(--border);
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  transition:all .15s;
+}
+.note-chip.selected .note-chip-radio{
+  border-color:var(--accent);background:var(--accent);
+}
+.note-chip.selected .note-chip-radio::after{
+  content:'';width:7px;height:7px;border-radius:50%;background:#fff;
+}
+.note-chip-icon{font-size:17px;flex-shrink:0;}
+.note-chip-label{font-size:14px;flex:1;}
+.note-chip-sub{font-size:11px;color:var(--text2);margin-top:2px;}
+.note-chip.selected .note-chip-label{color:var(--text);font-weight:600;}
+/* خيار كتابة يدوية */
+.notes-custom-wrap{padding:10px 14px;border-top:1px solid var(--border);}
+.notes-custom-wrap textarea{
+  width:100%;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--r-sm);color:var(--text);font-size:14px;
+  padding:10px 12px;direction:rtl;resize:none;height:65px;
+  font-family:inherit;line-height:1.5;
+}
+.notes-custom-wrap textarea:focus{border-color:var(--border2);outline:none;}
+/* badge مؤجلة في القائمة */
+.badge-deferred{
+  display:inline-flex;align-items:center;gap:3px;
+  background:rgba(247,84,84,.12);color:var(--danger);
+  padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;
+  border:1px solid rgba(247,84,84,.3);
+}
+/* badge في التفاصيل */
+.badge-note{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:5px 12px;border-radius:var(--r-sm);font-size:13px;font-weight:600;
+  border:1px solid var(--border);
+}
+.bn-no-drawing{background:rgba(247,84,84,.1);color:var(--danger);border-color:rgba(247,84,84,.3);}
+.bn-no-ascona{background:rgba(240,165,0,.1);color:var(--gold);border-color:rgba(240,165,0,.3);}
+.bn-inspector{background:rgba(79,142,247,.1);color:var(--accent);border-color:var(--border2);}
+.bn-custom{background:var(--surface2);color:var(--text);}
+
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ════════════════════════════════════════════════════════
+     TOP HEADER
+═════════════════════════════════════════════════════════ -->
+<div class="top-header">
+  <div class="top-header-inner">
+    <div class="app-logo">
+      <div class="app-logo-icon">⬡</div>
+      <h1>بروفيلات QC</h1>
+    </div>
+    <div class="header-actions" id="hdr-actions-list">
+      <button class="hdr-btn green" onclick="exportExcel()">📊 Excel</button>
+      <button class="hdr-btn blue" id="hdr-count">0</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     SCREEN 1 — قائمة البروفيلات
+═════════════════════════════════════════════════════════ -->
+<div id="s-list" class="screen active">
+  <div class="search-wrap">
+    <input type="search" id="search-inp" placeholder="بحث بالاسم أو المرجع أو المكبس..." autocomplete="off">
+    <span class="search-icon">🔍</span>
+  </div>
+
+  <!-- فلتر الأيام -->
+  <div class="day-filter-bar" id="day-filter-bar">
+    <button class="df-btn active" id="df-all" onclick="setDayFilter('all')">📋 الكل</button>
+    <button class="df-btn today" id="df-today" onclick="setDayFilter('today')">☀️ اليوم</button>
+    <button class="df-btn" id="df-deferred" onclick="setDayFilter('deferred')"
+      style="border-color:rgba(247,84,84,.3);color:var(--danger);">⏸ مؤجلة</button>
+    <!-- أزرار الأيام تُبنى ديناميكياً -->
+    <div id="df-days" style="display:contents;"></div>
+  </div>
+
+  <div id="migrate-banner" class="migrate-banner" style="display:none;">
+    <p>⚠️ يوجد بيانات قديمة. اضغط لترحيلها إلى نظام التخزين الجديد.</p>
+    <button onclick="migrateOldData()">ترحيل</button>
+  </div>
+
+  <div id="install-banner" class="install-banner" style="display:none;">
+    <p><strong>ثبّت التطبيق على شاشتك</strong>اضغط 🔗 ثم "Add to Home Screen"</p>
+    <span class="ib-close" onclick="dismissInstall()">✕</span>
+  </div>
+
+  <div id="list-container" class="profile-list"></div>
+  <div id="empty-state" class="empty-state" style="display:none;">
+    <div class="empty-icon">⬡</div>
+    <div class="empty-title">لا توجد بروفيلات</div>
+    <div class="empty-sub">اضغط + لإضافة أول بروفيل</div>
+  </div>
+
+  <button class="fab" onclick="openAddScreen()">+</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     SCREEN 2 — إضافة / تعديل بروفيل
+═════════════════════════════════════════════════════════ -->
+<div id="s-add" class="screen">
+  <div class="sub-header">
+    <button class="back-btn" onclick="goBack()">→ رجوع</button>
+    <span class="sub-title" id="add-screen-title">إضافة بروفيل جديد</span>
+  </div>
+  <div class="form-body">
+
+    <!-- 1. المكبس -->
+    <div class="field-card">
+      <div class="field-row">
+        <span class="field-icon">⚙️</span>
+        <div class="field-inner">
+          <label class="field-label">المكبس <span>*</span></label>
+          <select id="f-press">
+            <option value="">— اختر المكبس —</option>
+            <option value="2500">2500</option>
+            <option value="2000">2000</option>
+            <option value="1600">1600</option>
+            <option value="1500">1500</option>
+            <option value="+1500">+1500</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. اسم السلسلة (toggle) -->
+    <div class="toggle-row" onclick="toggleFeature('series')">
+      <div class="toggle-label">
+        <span class="toggle-icon">🔗</span>
+        <div>
+          <div>اسم السلسلة</div>
+          <div class="toggle-sub">مثال: سلسلة S60، Euro...</div>
+        </div>
+      </div>
+      <div class="sw" id="sw-series"><div class="sw-knob"></div></div>
+    </div>
+    <div id="field-series" style="display:none;">
+      <div class="field-card">
+        <div class="field-row">
+          <span class="field-icon">🔗</span>
+          <div class="field-inner">
+            <label class="field-label">اسم السلسلة</label>
+            <input type="text" id="f-series" placeholder="مثال: S60، Euro 6000...">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. اسم البروفيل -->
+    <div class="field-card">
+      <div class="field-row">
+        <span class="field-icon">🏷</span>
+        <div class="field-inner">
+          <label class="field-label">اسم البروفيل <span>*</span></label>
+          <input type="text" id="f-name" placeholder="مثال: باب فردي خارجي">
+        </div>
+      </div>
+    </div>
+
+    <!-- 4b. عدد الخرجات (toggle) -->
+    <div class="toggle-row" onclick="toggleFeature('exits')">
+      <div class="toggle-label">
+        <span class="toggle-icon">⬡</span>
+        <div>
+          <div>عدد الخرجات</div>
+          <div class="toggle-sub">1 إلى 6 خرجات</div>
+        </div>
+      </div>
+      <div class="sw" id="sw-exits"><div class="sw-knob"></div></div>
+    </div>
+    <div id="field-exits" style="display:none;">
+      <div class="field-card">
+        <div class="exits-grid">
+          <div class="exit-chip" onclick="selectExits(1)"><div class="ec-num">1</div><div class="ec-lbl">خرجة</div></div>
+          <div class="exit-chip" onclick="selectExits(2)"><div class="ec-num">2</div><div class="ec-lbl">خرجتان</div></div>
+          <div class="exit-chip" onclick="selectExits(3)"><div class="ec-num">3</div><div class="ec-lbl">خرجات</div></div>
+          <div class="exit-chip" onclick="selectExits(4)"><div class="ec-num">4</div><div class="ec-lbl">خرجات</div></div>
+          <div class="exit-chip" onclick="selectExits(5)"><div class="ec-num">5</div><div class="ec-lbl">خرجات</div></div>
+          <div class="exit-chip" onclick="selectExits(6)"><div class="ec-num">6</div><div class="ec-lbl">خرجات</div></div>
+        </div>
+        <!-- تفوتات (toggle داخل خرجات) -->
+        <div style="border-top:1px solid var(--border);padding:11px 14px 0;">
+          <div class="toggle-row" onclick="toggleFeature('gaps')" style="border:none;padding:6px 0 11px;background:transparent;">
+            <div class="toggle-label" style="font-size:13px;">
+              <span>↔️</span>
+              <div>
+                <div>تسجيل التفوتات</div>
+                <div class="toggle-sub">الفرق بين الخرجات بالمتر</div>
+              </div>
+            </div>
+            <div class="sw" id="sw-gaps"><div class="sw-knob"></div></div>
+          </div>
+        </div>
+        <div id="field-gaps" style="display:none;">
+          <div class="gap-section" id="gaps-inputs-wrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. صورة البروفيل -->
+    <div class="photo-zone" id="pz-main">
+      <div class="pz-overlay" id="pz-overlay">
+        <div class="pz-icon">📷</div>
+        <div class="pz-label">صورة البروفيل الحقيقي (اختياري)</div>
+        <div class="pz-btns">
+          <button class="pz-btn" onclick="openCam('f-img-cam')">📸 كاميرا</button>
+          <button class="pz-btn sec" onclick="openFile('f-img-lib')">🖼 مكتبة</button>
+        </div>
+      </div>
+    </div>
+    <input type="file" id="f-img-cam" accept="image/*" capture="environment">
+    <input type="file" id="f-img-lib" accept="image/*">
+
+    <!-- 5. ملاحظات -->
+    <div class="field-card" style="overflow:hidden;">
+      <div class="field-row" style="border-bottom:1px solid var(--border);">
+        <span class="field-icon">📝</span>
+        <div class="field-inner">
+          <label class="field-label">ملاحظة (اختياري)</label>
+        </div>
+      </div>
+      <div class="notes-chips">
+        <div class="note-chip" id="nc-none" onclick="selectNote('none')">
+          <div class="note-chip-radio"></div>
+          <span class="note-chip-icon">✅</span>
+          <div>
+            <div class="note-chip-label">بدون ملاحظة</div>
+          </div>
+        </div>
+        <div class="note-chip" id="nc-no-drawing" onclick="selectNote('no-drawing')">
+          <div class="note-chip-radio"></div>
+          <span class="note-chip-icon">🚫</span>
+          <div>
+            <div class="note-chip-label">لا يوجد رسم</div>
+            <div class="note-chip-sub">سيُعلَّم البروفيل كـ "مؤجل"</div>
+          </div>
+        </div>
+        <div class="note-chip" id="nc-no-ascona" onclick="selectNote('no-ascona')">
+          <div class="note-chip-radio"></div>
+          <span class="note-chip-icon">⚠️</span>
+          <div>
+            <div class="note-chip-label">لا يوجد مرجع Ascona</div>
+          </div>
+        </div>
+        <div class="note-chip" id="nc-inspector" onclick="selectNote('inspector')">
+          <div class="note-chip-radio"></div>
+          <span class="note-chip-icon">👁</span>
+          <div>
+            <div class="note-chip-label">ملاحظة من مراقب الجودة</div>
+          </div>
+        </div>
+      </div>
+      <!-- حقل كتابة يدوية يظهر عند اختيار "ملاحظة من مراقب الجودة" -->
+      <div class="notes-custom-wrap" id="notes-custom-wrap" style="display:none;">
+        <textarea id="f-notes" placeholder="اكتب ملاحظتك هنا..."></textarea>
+      </div>
+      <input type="hidden" id="f-note-type" value="none">
+    </div>
+
+    <!-- تاريخ تلقائي -->
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);
+      padding:11px 14px;display:flex;align-items:center;gap:9px;color:var(--text2);font-size:13px;">
+      <span>📅</span><span id="auto-date"></span>
+      <span style="margin-right:auto;font-size:11px;">تلقائي</span>
+    </div>
+
+    <button class="save-btn" id="save-btn" onclick="saveProfile()">✓ حفظ البروفيل</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     SCREEN 3 — تفاصيل بروفيل
+═════════════════════════════════════════════════════════ -->
+<div id="s-detail" class="screen">
+  <div class="sub-header">
+    <button class="back-btn" onclick="goBack()">→ رجوع</button>
+    <span class="sub-title" id="detail-title">تفاصيل البروفيل</span>
+  </div>
+  <img id="d-img" class="detail-img" style="display:none;">
+  <div id="d-img-ph" class="detail-img-ph">⬡</div>
+  <div class="detail-body">
+    <div class="info-card">
+      <div class="info-row">
+        <span class="info-icon">🏷</span>
+        <div class="info-content">
+          <div class="info-lbl">اسم البروفيل</div>
+          <div class="info-val" id="d-name"></div>
+        </div>
+      </div>
+      <div class="info-row">
+        <span class="info-icon">⚙️</span>
+        <div class="info-content">
+          <div class="info-lbl">المكبس</div>
+          <div class="info-val"><span class="badge-press" id="d-press"></span></div>
+        </div>
+      </div>
+      <div class="info-row">
+        <span class="info-icon">📅</span>
+        <div class="info-content">
+          <div class="info-lbl">تاريخ الإضافة</div>
+          <div class="info-val" id="d-date"></div>
+        </div>
+      </div>
+      <div class="info-row" id="d-series-row" style="display:none;">
+        <span class="info-icon">🔗</span>
+        <div class="info-content">
+          <div class="info-lbl">اسم السلسلة</div>
+          <div class="info-val" id="d-series"></div>
+        </div>
+      </div>
+      <div class="info-row" id="d-exits-row" style="display:none;">
+        <span class="info-icon">⬡</span>
+        <div class="info-content">
+          <div class="info-lbl">عدد الخرجات</div>
+          <div class="info-val" id="d-exits"></div>
+        </div>
+      </div>
+      <div class="info-row" id="d-notes-row">
+        <span class="info-icon">📝</span>
+        <div class="info-content">
+          <div class="info-lbl">الملاحظة</div>
+          <div class="info-val" id="d-notes"></div>
+        </div>
+      </div>
+      <div class="info-row" id="d-gaps-row" style="display:none;">
+        <span class="info-icon">↔️</span>
+        <div class="info-content">
+          <div class="info-lbl">التفوتات بين الخرجات</div>
+          <div class="gaps-display" id="d-gaps-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ربط المرجع الهندسي -->
+    <div id="d-eng-ref-box" class="info-card" style="display:none;">
+      <div class="info-row">
+        <span class="info-icon">📐</span>
+        <div class="info-content">
+          <div class="info-lbl">المرجع الهندسي المرتبط</div>
+          <div class="info-val" id="d-eng-ref-name" style="color:var(--teal);"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="act-btn edit" onclick="editCurrentProfile()">✏️ تعديل</button>
+      <button class="act-btn eng" onclick="openEngFromDetail()">📐 هندسي</button>
+      <button class="act-btn del" onclick="confirmDelete()">🗑</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     SCREEN 4 — المراجع الهندسية (القائمة)
+═════════════════════════════════════════════════════════ -->
+<div id="s-eng" class="screen">
+  <div class="search-wrap">
+    <input type="search" id="eng-search-inp" placeholder="بحث في المراجع الهندسية..." autocomplete="off">
+    <span class="search-icon">🔍</span>
+  </div>
+  <div class="eng-list-top">
+    <button class="eng-filter-btn active" id="eng-f-all" onclick="setEngFilter('all')">الكل</button>
+    <button class="eng-filter-btn" id="eng-f-linked" onclick="setEngFilter('linked')">مرتبط</button>
+    <button class="eng-filter-btn" id="eng-f-free" onclick="setEngFilter('free')">مستقل</button>
+  </div>
+  <div id="eng-list-container" style="padding:0 0 80px;"></div>
+  <div id="eng-empty" class="empty-state" style="display:none;">
+    <div class="empty-icon">📐</div>
+    <div class="empty-title">لا توجد مراجع هندسية</div>
+    <div class="empty-sub">اضغط + لإضافة مرجع هندسي جديد</div>
+  </div>
+  <button class="fab" onclick="openAddEngScreen()">+</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     SCREEN 5 — إضافة / تعديل مرجع هندسي
+═════════════════════════════════════════════════════════ -->
+<div id="s-add-eng" class="screen">
+  <div class="sub-header">
+    <button class="back-btn" onclick="goBack()">→ رجوع</button>
+    <span class="sub-title" id="add-eng-title">مرجع هندسي جديد</span>
+  </div>
+  <div class="form-body">
+
+    <!-- ══ قسم 1: رفع ملف DXF ══ -->
+    <div style="display:flex;align-items:center;gap:9px;padding:2px 2px 4px;">
+      <span style="width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));
+        color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;">1</span>
+      <span style="font-size:14px;font-weight:700;">رفع ملف DXF</span>
+    </div>
+
+    <!-- اختيار بروفيل أو اسم يدوي -->
+    <div class="field-card">
+      <div class="field-row">
+        <span class="field-icon">🔗</span>
+        <div class="field-inner">
+          <label class="field-label">ربط ببروفيل موجود (اختياري)</label>
+          <select id="ef-link">
+            <option value="">— بدون ربط —</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <span class="field-icon">🏷</span>
+        <div class="field-inner">
+          <label class="field-label">اسم البروفيل <span style="color:var(--danger);">*</span></label>
+          <input type="text" id="ef-ref" placeholder="مثال: باب فردي خارجي">
+        </div>
+      </div>
+    </div>
+
+    <!-- صورة مقطع DXF من Ascona -->
+    <div class="field-card">
+      <div style="padding:11px 14px 8px;">
+        <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px;">
+          📐 صورة مقطع DXF من Ascona (اختياري)
+        </div>
+        <div class="eng-photo-zone" id="epz-dxfsec" onclick="openEngImgPicker('dxfsec')">
+          <span style="font-size:36px;opacity:.3;">📐</span>
+          <span style="font-size:13px;color:var(--text2);">ارفع صورة مقطع DXF</span>
+        </div>
+      </div>
+      <!-- ملف DXF أصلي -->
+      <div class="field-row" style="cursor:pointer;" onclick="openFile('ef-dxf-file')">
+        <span class="field-icon">📁</span>
+        <div class="field-inner">
+          <label class="field-label">ملف DXF الأصلي (.dxf) — اختياري</label>
+          <div id="ef-dxf-name-display" style="font-size:14px;color:var(--text2);">لم يتم اختيار ملف</div>
+        </div>
+        <span style="color:var(--accent);font-size:13px;font-weight:600;">رفع</span>
+      </div>
+    </div>
+
+    <!-- ══ قسم 2: التحقق من الأبعاد ══ -->
+    <div style="display:flex;align-items:center;gap:9px;padding:6px 2px 4px;">
+      <span style="width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));
+        color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;">2</span>
+      <span style="font-size:14px;font-weight:700;">التحقق من الأبعاد</span>
+      <span style="font-size:11px;color:var(--text2);">(اختياري)</span>
+    </div>
+
+    <div class="field-card">
+      <div style="padding:10px 14px 6px;font-size:12px;color:var(--text2);">
+        ارفع صورتين للتأكد من صحة أبعاد البروفيل
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 14px 12px;">
+        <!-- AutoCAD -->
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:11px;font-weight:700;color:var(--text2);">📐 أبعاد AutoCAD</div>
+          <div class="eng-photo-zone" id="epz-autocad" onclick="openEngImgPicker('autocad')">
+            <span style="font-size:28px;opacity:.3;">📐</span>
+            <span style="font-size:11px;color:var(--text2);text-align:center;">صورة أبعاد AutoCAD</span>
+          </div>
+        </div>
+        <!-- SolidWorks -->
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:11px;font-weight:700;color:var(--text2);">🧊 SolidWorks</div>
+          <div class="eng-photo-zone" id="epz-solid" onclick="openEngImgPicker('solid')">
+            <span style="font-size:28px;opacity:.3;">🧊</span>
+            <span style="font-size:11px;color:var(--text2);text-align:center;">رسم ثلاثي الأبعاد</span>
+          </div>
+        </div>
+      </div>
+      <!-- مؤشر الحالة -->
+      <div id="ef-verify-status" style="display:flex;align-items:center;gap:8px;
+        padding:10px 14px;border-top:1px solid var(--border);font-size:13px;color:var(--text2);">
+        <span id="ef-verify-dot" style="width:8px;height:8px;border-radius:50%;background:var(--surface3);flex-shrink:0;"></span>
+        <span id="ef-verify-text">لم يتم رفع صور التحقق</span>
+      </div>
+    </div>
+
+    <!-- hidden inputs -->
+    <input type="file" id="ef-dxf-file"     accept=".dxf,.DXF" style="display:none;">
+    <input type="file" id="ei-dxfsec-cam"   accept="image/*" capture="environment" style="display:none;">
+    <input type="file" id="ei-dxfsec-lib"   accept="image/*" style="display:none;">
+    <input type="file" id="ei-autocad-cam"  accept="image/*" capture="environment" style="display:none;">
+    <input type="file" id="ei-autocad-lib"  accept="image/*" style="display:none;">
+    <input type="file" id="ei-solid-cam"    accept="image/*" capture="environment" style="display:none;">
+    <input type="file" id="ei-solid-lib"    accept="image/*" style="display:none;">
+    <input type="hidden" id="ef-press" value="">
+    <input type="hidden" id="ef-dxf-name"   value="">
+
+    <button class="save-btn" onclick="saveEngRef()">✓ حفظ المرجع الهندسي</button>
+  </div>
+</div>
+
+<!-- picker للهندسي -->
+<div class="modal-overlay" id="eng-img-picker-modal">
+  <div class="modal" style="padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));">
+    <h3 id="eng-picker-title">رفع صورة</h3>
+    <p style="margin-bottom:14px;">اختر مصدر الصورة</p>
+    <div style="display:flex;gap:10px;">
+      <button class="save-btn" style="flex:1;padding:12px;font-size:14px;"
+        onclick="doEngImgPick('cam')">📸 كاميرا</button>
+      <button class="save-btn" style="flex:1;padding:12px;font-size:14px;
+        background:var(--surface2);color:var(--text);box-shadow:none;border:1px solid var(--border);"
+        onclick="doEngImgPick('lib')">🖼 المكتبة</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     SCREEN 6 — Scan Profile (ACTIVE)
+═════════════════════════════════════════════════════════ -->
+<div id="s-scan" class="screen">
+  <div class="scan-body">
+
+    <!-- Capture Zone -->
+    <div class="scan-capture-zone" id="scan-zone">
+      <div class="sc-overlay" id="sc-overlay">
+        <div class="sc-icon">📷</div>
+        <div class="sc-label">صوّر مقطع البروفيل للمقارنة</div>
+        <div class="sc-btns">
+          <button class="sc-btn" onclick="openCam('scan-img-cam')">📸 كاميرا</button>
+          <button class="sc-btn sec" onclick="openFile('scan-img-lib')">🖼 مكتبة</button>
+        </div>
+      </div>
+    </div>
+    <input type="file" id="scan-img-cam" accept="image/*" capture="environment">
+    <input type="file" id="scan-img-lib" accept="image/*">
+
+    <!-- Go Button -->
+    <button class="scan-go-btn" id="scan-go-btn" onclick="runScan()" disabled>
+      🔍 ابحث عن أقرب بروفيل
+    </button>
+
+    <!-- Spinner -->
+    <div class="scan-spinner" id="scan-spinner">
+      <div class="spin-ring"></div>
+      <div class="spin-label">جاري تحليل الصورة ومقارنتها...</div>
+    </div>
+
+    <!-- Results -->
+    <div class="scan-results" id="scan-results" style="display:none;"></div>
+
+    <!-- Tip -->
+    <div class="scan-tip">
+      <span class="scan-tip-icon">💡</span>
+      <span>صوّر المقطع العرضي للبروفيل بوضوح جيد. كلما كانت الصورة أوضح، كانت المقارنة أدق مع البروفيلات المحفوظة.</span>
+    </div>
+
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     SCREEN 7 — الإعدادات والنسخ الاحتياطي
+═════════════════════════════════════════════════════════ -->
+<div id="s-settings" class="screen">
+  <div class="settings-body">
+    <div class="setting-section-title">الإحصائيات</div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-num" id="st-profiles">0</div><div class="stat-lbl">بروفيل</div></div>
+      <div class="stat-box"><div class="stat-num" id="st-engrefs">0</div><div class="stat-lbl">مرجع هندسي</div></div>
+    </div>
+    <div class="storage-bar-wrap">
+      <div class="storage-bar-title">
+        <span>استخدام مساحة IndexedDB</span>
+        <span id="st-storage-text" style="color:var(--accent);">...</span>
+      </div>
+      <div class="storage-bar-bg"><div class="storage-bar-fill" id="st-storage-bar" style="width:0%"></div></div>
+    </div>
+
+    <div class="setting-section-title">النسخ الاحتياطي</div>
+    <div class="setting-card">
+      <div class="setting-row" onclick="exportBackup()">
+        <div class="setting-icon si-green">💾</div>
+        <div class="setting-info">
+          <div class="setting-title">تصدير نسخة احتياطية</div>
+          <div class="setting-desc">احفظ كل البيانات والصور في ملف واحد على هاتفك</div>
+        </div>
+        <span class="setting-arrow">‹</span>
+      </div>
+      <div class="setting-row" onclick="openFile('import-backup-file')">
+        <div class="setting-icon si-blue">📥</div>
+        <div class="setting-info">
+          <div class="setting-title">استيراد نسخة احتياطية</div>
+          <div class="setting-desc">استرجع بياناتك من ملف نسخة احتياطية سابقة</div>
+        </div>
+        <span class="setting-arrow">‹</span>
+      </div>
+    </div>
+    <input type="file" id="import-backup-file" accept=".json">
+
+    <div class="setting-section-title">تصدير</div>
+    <div class="setting-card">
+      <div class="setting-row" onclick="exportExcel()">
+        <div class="setting-icon si-gold">📊</div>
+        <div class="setting-info">
+          <div class="setting-title">تصدير جدول Excel</div>
+          <div class="setting-desc">تصدير قائمة البروفيلات كملف Excel</div>
+        </div>
+        <span class="setting-arrow">‹</span>
+      </div>
+    </div>
+
+    <div class="setting-section-title">البيانات</div>
+    <div class="setting-card">
+      <div class="setting-row" onclick="confirmClearAll()">
+        <div class="setting-icon si-red">🗑</div>
+        <div class="setting-info">
+          <div class="setting-title">حذف كل البيانات</div>
+          <div class="setting-desc">احذف جميع البروفيلات والمراجع الهندسية نهائياً</div>
+        </div>
+        <span class="setting-arrow" style="color:var(--danger);">‹</span>
+      </div>
+    </div>
+
+    <div style="text-align:center;color:var(--text2);font-size:12px;padding:8px 0;">
+      نسخة 2.0 — IndexedDB Storage
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     BOTTOM NAV
+═════════════════════════════════════════════════════════ -->
+<div class="bottom-nav" id="bottom-nav">
+  <button class="nav-item active" id="nav-list" onclick="switchTab('list')">
+    <span class="nav-icon">⬡</span>
+    <span class="nav-label">البروفيلات</span>
+  </button>
+  <button class="nav-item" id="nav-eng" onclick="switchTab('eng')">
+    <span class="nav-icon">📐</span>
+    <span class="nav-label">هندسي</span>
+  </button>
+  <button class="nav-item" id="nav-scan" onclick="switchTab('scan')">
+    <span class="nav-icon">🔍</span>
+    <span class="nav-label">Scan</span>
+  </button>
+  <button class="nav-item" id="nav-settings" onclick="switchTab('settings')">
+    <span class="nav-icon">⚙️</span>
+    <span class="nav-label">الإعدادات</span>
+  </button>
+</div>
+
+</div><!-- /app -->
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-delete">
+  <div class="modal">
+    <h3>🗑 تأكيد الحذف</h3>
+    <p>هل أنت متأكد من حذف هذا البروفيل؟ لا يمكن التراجع.</p>
+    <div class="modal-btns">
+      <button class="m-cancel" onclick="closeModal('modal-delete')">إلغاء</button>
+      <button class="m-confirm" onclick="deleteCurrentProfile()">حذف</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-clear">
+  <div class="modal">
+    <h3>⚠️ حذف كل البيانات</h3>
+    <p>سيتم حذف جميع البروفيلات والمراجع الهندسية والصور نهائياً. هذا الإجراء لا يمكن التراجع عنه.</p>
+    <div class="modal-btns">
+      <button class="m-cancel" onclick="closeModal('modal-clear')">إلغاء</button>
+      <button class="m-confirm" onclick="clearAllData()">حذف الكل</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-import">
+  <div class="modal">
+    <h3>📥 استيراد نسخة احتياطية</h3>
+    <p>سيتم <strong>دمج</strong> البيانات المستوردة مع البيانات الحالية. البروفيلات المكررة ستُحدَّث.</p>
+    <div class="modal-btns">
+      <button class="m-cancel" onclick="closeModal('modal-import')">إلغاء</button>
+      <button class="m-confirm blue" id="confirm-import-btn" onclick="doImport()">استيراد</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="img-viewer" id="img-viewer" onclick="closeImgViewer()"
+  style="display:none;position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.93);
+  flex-direction:column;align-items:center;justify-content:center;gap:12px;">
+  <button onclick="closeImgViewer()" style="position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:16px;
+    background:var(--surface2);border:1px solid var(--border);color:var(--text);
+    border-radius:50%;width:36px;height:36px;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;">✕</button>
+  <div id="img-viewer-title" style="color:var(--text2);font-size:13px;"></div>
+  <img id="img-viewer-img" src="" style="max-width:96vw;max-height:78vh;object-fit:contain;border-radius:var(--r);">
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     JAVASCRIPT
+═════════════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ─────────────────────────────────────────────────────────
+   1. IndexedDB LAYER
+───────────────────────────────────────────────────────── */
+const DB_NAME = 'AluQC_DB';
+const DB_VER  = 1;
+let db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      // Store 1: profiles
+      if (!d.objectStoreNames.contains('profiles')) {
+        const ps = d.createObjectStore('profiles', {keyPath:'id'});
+        ps.createIndex('ref',   'ref',   {unique:false});
+        ps.createIndex('press', 'press', {unique:false});
+        ps.createIndex('date',  'date',  {unique:false});
+      }
+      // Store 2: engineering refs
+      if (!d.objectStoreNames.contains('engRefs')) {
+        const es = d.createObjectStore('engRefs', {keyPath:'id'});
+        es.createIndex('ref',      'ref',      {unique:false});
+        es.createIndex('linkedId', 'linkedId', {unique:false});
+      }
+      // Store 3: images as Blob
+      if (!d.objectStoreNames.contains('images')) {
+        d.createObjectStore('images', {keyPath:'id'});
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+function dbTx(store, mode='readonly') {
+  return db.transaction(store, mode).objectStore(store);
+}
+
+function dbGet(store, key) {
+  return new Promise((res,rej) => {
+    const r = dbTx(store).get(key);
+    r.onsuccess = e => res(e.target.result);
+    r.onerror   = e => rej(e.target.error);
+  });
+}
+
+function dbGetAll(store) {
+  return new Promise((res,rej) => {
+    const r = dbTx(store).getAll();
+    r.onsuccess = e => res(e.target.result);
+    r.onerror   = e => rej(e.target.error);
+  });
+}
+
+function dbPut(store, obj) {
+  return new Promise((res,rej) => {
+    const r = dbTx(store,'readwrite').put(obj);
+    r.onsuccess = e => res(e.target.result);
+    r.onerror   = e => rej(e.target.error);
+  });
+}
+
+function dbDelete(store, key) {
+  return new Promise((res,rej) => {
+    const r = dbTx(store,'readwrite').delete(key);
+    r.onsuccess = () => res();
+    r.onerror   = e => rej(e.target.error);
+  });
+}
+
+function dbClear(store) {
+  return new Promise((res,rej) => {
+    const r = dbTx(store,'readwrite').clear();
+    r.onsuccess = () => res();
+    r.onerror   = e => rej(e.target.error);
+  });
+}
+
+/* save image as Blob → returns imageId */
+async function saveImage(dataUrl) {
+  if (!dataUrl) return null;
+  const id = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
+  const blob = dataURLtoBlob(dataUrl);
+  await dbPut('images', {id, blob});
+  return id;
+}
+
+async function getImageURL(imageId) {
+  if (!imageId) return null;
+  const rec = await dbGet('images', imageId);
+  if (!rec) return null;
+  return URL.createObjectURL(rec.blob);
+}
+
+async function deleteImage(imageId) {
+  if (!imageId) return;
+  try { await dbDelete('images', imageId); } catch(e){}
+}
+
+/* ─────────────────────────────────────────────────────────
+   2. STATE
+───────────────────────────────────────────────────────── */
+let profiles  = [];
+let engRefs   = [];
+let editingId = null;
+let editEngId = null;
+let currentProfileId = null;
+let pendingImageDataUrl  = null;
+let pendingEngImgDataUrl = null;
+let pendingDxfFileData   = null;
+let engFilter = 'all';
+let importPendingData = null;
+let screenHistory = [];
+// toggles — بروفيل
+let ftPost        = false;  // البوست
+let selectedPost  = 0;      // 1,2,3
+let ftSeries      = false;  // السلسلة
+let ftExits       = false;  // الخرجات
+let ftGaps        = false;  // التفوتات
+let selectedExits = 0;
+// gaps state
+let gapRefs = new Set();
+let gapDirs = {};
+// (moved to STATE)
+// eng images
+// (moved to STATE)
+// day filter
+let activeDayFilter = 'all';
+
+/* ─────────────────────────────────────────────────────────
+   3. NAVIGATION
+───────────────────────────────────────────────────────── */
+function showScreen(id, pushHistory=true) {
+  if (pushHistory) screenHistory.push(id);
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('s-'+id).classList.add('active');
+
+  // bottom nav visibility
+  const tabScreens = ['list','eng','scan','settings'];
+  const isTab = tabScreens.includes(id);
+  document.getElementById('bottom-nav').style.display = isTab ? 'flex' : 'flex';
+
+  // FAB only on list/eng
+  document.querySelectorAll('.fab').forEach(f=>f.style.display='flex');
+
+  // update active nav item
+  ['list','eng','scan','settings'].forEach(t=>{
+    const el = document.getElementById('nav-'+t);
+    if(el) el.classList.toggle('active', t===id);
+  });
+}
+
+function switchTab(tab) {
+  screenHistory = [tab];
+  showScreen(tab, false);
+  if(tab==='settings') updateStats();
+  if(tab==='eng') renderEngList();
+}
+
+function goBack() {
+  screenHistory.pop(); // remove current
+  const prev = screenHistory[screenHistory.length-1] || 'list';
+  showScreen(prev, false);
+  if(prev==='eng') renderEngList();
+  if(prev==='list') renderList();
+}
+
+/* ─────────────────────────────────────────────────────────
+   4. MIGRATION from localStorage
+───────────────────────────────────────────────────────── */
+async function checkMigration() {
+  try {
+    const old = localStorage.getItem('alu_profiles');
+    if (!old) return;
+    const arr = JSON.parse(old);
+    if (!arr || !arr.length) { localStorage.removeItem('alu_profiles'); return; }
+    document.getElementById('migrate-banner').style.display='flex';
+  } catch(e){}
+}
+
+async function migrateOldData() {
+  try {
+    showToast('⏳ جاري الترحيل...');
+    const old = localStorage.getItem('alu_profiles');
+    if (!old) return;
+    const arr = JSON.parse(old);
+    let count = 0;
+    for (const p of arr) {
+      const existing = await dbGet('profiles', p.id);
+      if (existing) continue;
+      let imageId = null;
+      if (p.imageData) {
+        imageId = await saveImage(p.imageData);
+      }
+      await dbPut('profiles', {
+        id:      p.id,
+        name:    p.name || '',
+        press:   p.press|| '',
+        notes:   p.notes|| '',
+        date:    p.date || new Date().toISOString(),
+        imageId
+      });
+      count++;
+    }
+    localStorage.removeItem('alu_profiles');
+    document.getElementById('migrate-banner').style.display='none';
+    profiles = await dbGetAll('profiles');
+    profiles.sort((a,b)=>b.date.localeCompare(a.date));
+    renderList();
+    showToast('✅ تم ترحيل ' + count + ' بروفيل بنجاح');
+  } catch(e) {
+    showToast('خطأ في الترحيل: ' + e.message, 'error');
+  }
+}
+
+/* ─────────────────────────────────────────────────────────
+   5. PROFILE LIST
+───────────────────────────────────────────────────────── */
+async function loadProfiles() {
+  profiles = await dbGetAll('profiles');
+  profiles.sort((a,b)=>b.date.localeCompare(a.date));
+}
+
+async function renderList() {
+  const search  = (document.getElementById('search-inp').value||'').toLowerCase();
+  const today   = todayStr();
+
+  // بناء شريط الأيام
+  buildDayFilterBar();
+
+  let filtered = profiles.filter(p => {
+    // فلتر البحث
+    const matchSearch = !search ||
+      p.name.toLowerCase().includes(search) ||
+      (p.press||'').includes(search) ||
+      (p.series||'').toLowerCase().includes(search);
+    // فلتر اليوم
+    const pDay = toLocalDateStr(p.date);
+    const matchDay =
+      activeDayFilter === 'all'      ? true :
+      activeDayFilter === 'today'    ? pDay === today :
+      activeDayFilter === 'deferred' ? p.noteType === 'no-drawing' :
+      pDay === activeDayFilter;
+    return matchSearch && matchDay;
+  });
+
+  const container = document.getElementById('list-container');
+  const empty     = document.getElementById('empty-state');
+
+  // count: عرض عدد المفلترة / الإجمالي
+  const countTxt = activeDayFilter==='all'
+    ? profiles.length + ' بروفيل'
+    : filtered.length + ' / ' + profiles.length;
+  document.getElementById('hdr-count').textContent = countTxt;
+
+  if (!profiles.length) {
+    container.innerHTML=''; empty.style.display='flex'; return;
+  }
+  empty.style.display='none';
+
+  if (!filtered.length) {
+    container.innerHTML=`<div class="empty-state" style="flex:none;padding:40px 20px;">
+      <div class="empty-icon" style="font-size:36px;">🔍</div>
+      <div class="empty-title" style="font-size:16px;">لا نتائج</div></div>`;
+    return;
+  }
+
+  // render cards (images loaded lazily)
+  container.innerHTML = filtered.map(p => `
+    <div class="p-card" onclick="openDetail('${p.id}')">
+      <div class="p-thumb-ph" id="thumb-${p.id}">⬡</div>
+      <div class="p-info">
+        <div class="p-name">${esc(p.name)}</div>
+        ${p.series?`<div class="p-ref">🔗 ${esc(p.series)}</div>`:''}
+        <div class="p-meta" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span>📅 ${fmtDate(p.date)}</span>
+          ${p.exits?`<span class="badge-exits">⬡ ${p.exits}×</span>`:''}
+        </div>
+      </div>
+      ${p.press ? `<span class="p-press-badge">${esc(p.press)}</span>` : ''}
+    </div>`).join('');
+
+  // lazy load thumbnails
+  for (const p of filtered) {
+    if (p.imageId) {
+      getImageURL(p.imageId).then(url => {
+        if (!url) return;
+        const ph = document.getElementById('thumb-'+p.id);
+        if (!ph) return;
+        const img = document.createElement('img');
+        img.className='p-thumb'; img.src=url;
+        ph.replaceWith(img);
+      });
+    }
+  }
+}
+
+/* ─────────────────────────────────────────────────────────
+   6. ADD / EDIT PROFILE
+───────────────────────────────────────────────────────── */
+function openAddScreen(id=null) {
+  editingId = id;
+  pendingImageDataUrl = null;
+  resetPhotoZone('pz-main','pz-overlay');
+
+  document.getElementById('add-screen-title').textContent = id ? 'تعديل البروفيل' : 'إضافة بروفيل جديد';
+  document.getElementById('auto-date').textContent = fmtDate(new Date().toISOString());
+
+  if (id) {
+    const p = profiles.find(x=>x.id===id);
+    if (!p) return;
+    document.getElementById('f-press').value = p.press||'';
+    document.getElementById('f-name').value  = p.name;
+    document.getElementById('f-notes').value = p.notes||'';
+    initNotesForm(p.noteType, p.notes);
+    // series
+    ftSeries = !!(p.series); applySw('series', ftSeries);
+    document.getElementById('f-series').value = p.series||'';
+    // exits
+    ftExits = !!(p.exits); applySw('exits', ftExits);
+    selectedExits = p.exits||0;
+    renderExitChips(); renderGapsInputs(p.gaps||[]);
+    // gaps
+    ftGaps = !!(p.gaps&&p.gaps.length); applySw('gaps', ftGaps);
+    if (p.imageId) {
+      getImageURL(p.imageId).then(url => {
+        if (url) setPhotoPreview('pz-main','pz-overlay', url);
+      });
+    }
+  } else {
+    document.getElementById('f-press').value = '';
+    document.getElementById('f-name').value  = '';
+    document.getElementById('f-notes').value = '';
+    initNotesForm('none','');
+    document.getElementById('f-series').value = '';
+    ftSeries=false; ftExits=false; ftGaps=false; selectedExits=0;
+    applySw('series',false); applySw('exits',false); applySw('gaps',false);
+    renderExitChips(); renderGapsInputs([]);
+  }
+  showScreen('add');
+}
+
+async function saveProfile() {
+  const press = document.getElementById('f-press').value.trim();
+  const name  = document.getElementById('f-name').value.trim();
+  const noteType = document.getElementById('f-note-type').value || 'none';
+  const notes    = document.getElementById('f-notes').value.trim();
+  const post   = ftPost ? selectedPost : 0;
+  const series = ftSeries ? document.getElementById('f-series').value.trim() : '';
+  const exits  = ftExits  ? selectedExits : 0;
+  const gaps   = (ftExits && ftGaps && exits>1) ? collectGaps() : [];
+
+  if (!press) { showToast('⚠️ اختر المكبس','warn'); return; }
+  if (!name)  { showToast('⚠️ أدخل اسم البروفيل','warn'); return; }
+  if (ftExits && !exits) { showToast('⚠️ اختر عدد الخرجات','warn'); return; }
+
+  document.getElementById('save-btn').disabled = true;
+  showToast('⏳ جاري الحفظ...');
+
+  try {
+    if (editingId) {
+      const old = profiles.find(x=>x.id===editingId);
+      let imageId = old.imageId || null;
+      if (pendingImageDataUrl) {
+        if (imageId) await deleteImage(imageId);
+        imageId = await saveImage(pendingImageDataUrl);
+      }
+      const updated = {...old, name, press, notes, noteType, post, series, exits, gaps, imageId};
+      await dbPut('profiles', updated);
+      const idx = profiles.findIndex(x=>x.id===editingId);
+      if (idx!==-1) profiles[idx] = updated;
+      showToast('✅ تم التحديث');
+    } else {
+      const id = Date.now().toString();
+      const imageId = await saveImage(pendingImageDataUrl);
+      const p = {id, name, press, notes, noteType, post, series, exits, gaps, date:new Date().toISOString(), imageId};
+      await dbPut('profiles', p);
+      profiles.unshift(p);
+      showToast('✅ تم الحفظ');
+    }
+    renderList();
+    goBack();
+  } catch(e) {
+    showToast('خطأ: ' + e.message,'error');
+  } finally {
+    document.getElementById('save-btn').disabled = false;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────
+   7. DETAIL
+───────────────────────────────────────────────────────── */
+async function openDetail(id) {
+  currentProfileId = id;
+  const p = profiles.find(x=>x.id===id);
+  if (!p) return;
+
+  document.getElementById('detail-title').textContent = p.name;
+  document.getElementById('d-name').textContent  = p.name;
+  document.getElementById('d-press').textContent = p.press || '—';
+  document.getElementById('d-date').textContent  = fmtDate(p.date);
+
+  // سلسلة
+  const seriesRow = document.getElementById('d-series-row');
+  if (p.series) {
+    document.getElementById('d-series').textContent = p.series;
+    seriesRow.style.display='';
+  } else { seriesRow.style.display='none'; }
+
+  // خرجات
+  const exitsRow = document.getElementById('d-exits-row');
+  if (p.exits) {
+    document.getElementById('d-exits').innerHTML =
+      `<span class="badge-exits">⬡ ${p.exits} خرجة</span>`;
+    exitsRow.style.display='';
+  } else { exitsRow.style.display='none'; }
+
+  // ملاحظة
+  const notesRow = document.getElementById('d-notes-row');
+  const noteDisp = getNoteDisplay(p);
+  if (noteDisp) {
+    document.getElementById('d-notes').innerHTML =
+      `<span class="badge-note ${noteDisp.cls}">${noteDisp.text}</span>`;
+    notesRow.style.display='';
+  } else if (p.notes) {
+    document.getElementById('d-notes').textContent = p.notes;
+    notesRow.style.display='';
+  } else {
+    notesRow.style.display='none';
+  }
+
+  // تفوتات
+  const gapsRow = document.getElementById('d-gaps-row');
+  if (p.gaps && p.gaps.length) {
+    const refIdx = p.gaps.findIndex(g=>g.isRef);
+    const refNum = refIdx !== -1 ? refIdx+1 : 1;
+    const list = document.getElementById('d-gaps-list');
+    list.innerHTML = p.gaps.map((g,i)=>{
+      if (g.isRef) return `<div class="gap-disp-row"><span class="gap-disp-label">خرجة ${i+1}</span><span class="gap-ref-badge">مرجع</span></div>`;
+      const dir = g.value>0 ? 'أسرع' : 'أبطأ';
+      const abs = Math.abs(g.value||0);
+      return `<div class="gap-disp-row">
+        <span class="gap-disp-label">خرجة ${i+1}</span>
+        <span class="gap-disp-val">${dir} من مرجع بـ ${abs} م</span>
+      </div>`;
+    }).join('');
+    gapsRow.style.display='';
+  } else { gapsRow.style.display='none'; }
+
+  // image
+  const img = document.getElementById('d-img');
+  const ph  = document.getElementById('d-img-ph');
+  if (p.imageId) {
+    const url = await getImageURL(p.imageId);
+    if (url) { img.src=url; img.style.display='block'; ph.style.display='none'; }
+    else     { img.style.display='none'; ph.style.display='flex'; }
+  } else {
+    img.style.display='none'; ph.style.display='flex';
+  }
+
+  // check linked eng ref
+  const linked = engRefs.find(e=>e.linkedId===id);
+  const engBox = document.getElementById('d-eng-ref-box');
+  if (linked) {
+    document.getElementById('d-eng-ref-name').textContent = linked.ref + (linked.dxfName?' — '+linked.dxfName:'');
+    engBox.style.display='';
+  } else {
+    engBox.style.display='none';
+  }
+
+  showScreen('detail');
+}
+
+function editCurrentProfile() {
+  if (currentProfileId) openAddScreen(currentProfileId);
+}
+
+function confirmDelete() {
+  document.getElementById('modal-delete').classList.add('open');
+}
+
+async function deleteCurrentProfile() {
+  closeModal('modal-delete');
+  const p = profiles.find(x=>x.id===currentProfileId);
+  if (!p) return;
+  if (p.imageId) await deleteImage(p.imageId);
+  await dbDelete('profiles', p.id);
+  profiles = profiles.filter(x=>x.id!==p.id);
+  renderList();
+  goBack();
+  showToast('🗑 تم الحذف');
+}
+
+function openEngFromDetail() {
+  // go to eng tab and open add linked to current profile
+  switchTab('eng');
+  openAddEngScreen(null, currentProfileId);
+}
+
+/* ─────────────────────────────────────────────────────────
+   8. ENGINEERING REFS
+───────────────────────────────────────────────────────── */
+async function loadEngRefs() {
+  engRefs = await dbGetAll('engRefs');
+  engRefs.sort((a,b)=> (b.date||'').localeCompare(a.date||''));
+}
+
+function setEngFilter(f) {
+  engFilter = f;
+  ['all','linked','free'].forEach(x=>{
+    document.getElementById('eng-f-'+x).classList.toggle('active', x===f);
+  });
+  renderEngList();
+}
+
+async function renderEngList() {
+  const search = (document.getElementById('eng-search-inp').value||'').toLowerCase();
+  let list = engRefs;
+  if (engFilter==='linked') list = list.filter(e=>e.linkedId);
+  if (engFilter==='free')   list = list.filter(e=>!e.linkedId);
+  if (search) list = list.filter(e=>
+    e.ref.toLowerCase().includes(search) ||
+    (e.dxfName||'').toLowerCase().includes(search)
+  );
+
+  const container = document.getElementById('eng-list-container');
+  const empty     = document.getElementById('eng-empty');
+
+  if (!engRefs.length) {
+    container.innerHTML=''; empty.style.display='flex'; return;
+  }
+  empty.style.display='none';
+
+  if (!list.length) {
+    container.innerHTML=`<div class="empty-state" style="flex:none;padding:40px;"><div class="empty-icon" style="font-size:36px;">📐</div><div class="empty-title" style="font-size:16px;">لا نتائج</div></div>`;
+    return;
+  }
+
+  container.innerHTML = '';
+  for (const e of list) {
+    const linkedProfile = e.linkedId ? profiles.find(p=>p.id===e.linkedId) : null;
+    const card = document.createElement('div');
+    card.className = 'eng-card';
+    card.innerHTML = `
+      <div class="eng-card-header">
+        <div class="eng-card-icon">📐</div>
+        <div>
+          <div class="eng-card-title">${esc(e.ref)}</div>
+          <div class="eng-card-sub">${e.dxfName ? '📎 '+esc(e.dxfName) : 'بدون ملف DXF'}</div>
+        </div>
+      </div>
+      <div id="eng-img-wrap-${e.id}"></div>
+      <div class="eng-card-body">
+        ${e.dims   ? `<div class="eng-row"><span class="eng-key">📏 الأبعاد</span><span class="eng-val">${esc(e.dims)}</span></div>`:''}
+        ${e.wall   ? `<div class="eng-row"><span class="eng-key">〰️ السماكة</span><span class="eng-val">${esc(e.wall)} mm</span></div>`:''}
+        ${e.mold   ? `<div class="eng-row"><span class="eng-key">🔲 القالب</span><span class="eng-val">${esc(e.mold)}</span></div>`:''}
+        ${linkedProfile ? `<div class="eng-row"><span class="eng-key">🔗 مرتبط بـ</span><span class="eng-val" style="color:var(--teal);">${esc(linkedProfile.name)}</span></div>`:''}
+        ${e.notes  ? `<div style="font-size:13px;color:var(--text2);margin-top:4px;">📝 ${esc(e.notes)}</div>`:''}
+      </div>
+      <div class="eng-actions">
+        <button class="eng-act primary" onclick="openAddEngScreen('${e.id}')">✏️ تعديل</button>
+        ${e.dxfFileId ? `<button class="eng-act" onclick="downloadDxf('${e.id}')">📥 DXF</button>`:''}
+        <button class="eng-act" onclick="deleteEngRef('${e.id}')" style="color:var(--danger);">🗑</button>
+      </div>`;
+    container.appendChild(card);
+
+    // load DXF section image
+    if (e.sectionImageId) {
+      getImageURL(e.sectionImageId).then(url=>{
+        if (!url) return;
+        const wrap = document.getElementById('eng-img-wrap-'+e.id);
+        if (wrap) wrap.innerHTML=`<img class="dxf-img" src="${url}" style="margin:8px 14px 0;width:calc(100% - 28px);">`;
+      });
+    }
+  }
+}
+
+async function openAddEngScreen(id=null, preLinkedId=null) {
+  editEngId = id;
+  pendingDxfSecDataUrl  = null;
+  pendingDxfFileData    = null;
+  pendingAutocadDataUrl = null;
+  pendingSolidDataUrl   = null;
+
+  // أظهر الشاشة أولاً
+  showScreen('add-eng');
+
+  document.getElementById('add-eng-title').textContent =
+    id ? 'تعديل المرجع الهندسي' : 'مرجع هندسي جديد';
+  document.getElementById('ef-dxf-name-display').textContent = 'لم يتم اختيار ملف';
+
+  // عدّل zones
+  resetEngZone('epz-dxfsec');
+  resetEngZone('epz-autocad');
+  resetEngZone('epz-solid');
+  updateEngVerifyStatus();
+
+  // ملأ قائمة البروفيلات
+  const sel = document.getElementById('ef-link');
+  sel.innerHTML = '<option value="">— بدون ربط —</option>';
+  profiles.forEach(p=>{
+    sel.innerHTML += `<option value="${p.id}">${esc(p.name)}</option>`;
+  });
+
+  if (id) {
+    const e = engRefs.find(x=>x.id===id);
+    if (!e) return;
+    document.getElementById('ef-ref').value  = e.ref||'';
+    document.getElementById('ef-link').value = e.linkedId||'';
+    if (e.dxfFileId) {
+      document.getElementById('ef-dxf-name-display').textContent = e.dxfName||'ملف محفوظ';
+    }
+    if (e.sectionImageId) getImageURL(e.sectionImageId).then(u=>{if(u) setEngZonePreview('epz-dxfsec',u);});
+    if (e.autocadImageId) getImageURL(e.autocadImageId).then(u=>{if(u) setEngZonePreview('epz-autocad',u);});
+    if (e.solidImageId)   getImageURL(e.solidImageId).then(u=>{if(u) setEngZonePreview('epz-solid',u);});
+  } else {
+    document.getElementById('ef-ref').value  = '';
+    document.getElementById('ef-link').value = preLinkedId||'';
+  }
+}
+
+
+async function saveEngRef() {
+  // الاسم: من القائمة أو يدوي
+  const linkedId      = document.getElementById('ef-link').value;
+  const manualRef     = document.getElementById('ef-ref').value.trim();
+  const linkedProfile = profiles.find(p=>p.id===linkedId);
+  const ref = linkedProfile ? linkedProfile.name : manualRef;
+  if (!ref) { showToast('⚠️ أدخل اسم البروفيل أو اختر بروفيلاً','warn'); return; }
+
+  showToast('⏳ جاري الحفظ...');
+  try {
+    const existing     = editEngId ? engRefs.find(x=>x.id===editEngId) : null;
+    let sectionImageId = existing?.sectionImageId || null;
+    let dxfFileId      = existing?.dxfFileId      || null;
+    let autocadImageId = existing?.autocadImageId  || null;
+    let solidImageId   = existing?.solidImageId    || null;
+
+    if (pendingDxfSecDataUrl) {
+      if (sectionImageId) await deleteImage(sectionImageId);
+      sectionImageId = await saveImage(pendingDxfSecDataUrl);
+    }
+    if (pendingDxfFileData) {
+      if (dxfFileId) await deleteImage(dxfFileId);
+      const blob = b64toBlob(pendingDxfFileData.base64,'application/dxf');
+      dxfFileId = 'dxf_'+Date.now();
+      await dbPut('images',{id:dxfFileId,blob});
+    }
+    if (pendingAutocadDataUrl) {
+      if (autocadImageId) await deleteImage(autocadImageId);
+      autocadImageId = await saveImage(pendingAutocadDataUrl);
+    }
+    if (pendingSolidDataUrl) {
+      if (solidImageId) await deleteImage(solidImageId);
+      solidImageId = await saveImage(pendingSolidDataUrl);
+    }
+
+    const obj = {
+      id:        editEngId || Date.now().toString(),
+      ref,
+      dxfName:   pendingDxfFileData?.name || existing?.dxfName || '',
+      linkedId:  linkedId || null,
+      date:      existing?.date || new Date().toISOString(),
+      sectionImageId, dxfFileId, autocadImageId, solidImageId
+    };
+
+    await dbPut('engRefs', obj);
+    if (editEngId) {
+      const idx = engRefs.findIndex(x=>x.id===editEngId);
+      if (idx!==-1) engRefs[idx]=obj; else engRefs.unshift(obj);
+    } else {
+      engRefs.unshift(obj);
+    }
+    showToast('✅ تم حفظ المرجع الهندسي');
+    goBack();
+    renderEngList();
+  } catch(e) {
+    showToast('خطأ: '+e.message,'error');
+  }
+}
+
+
+async function deleteEngRef(id) {
+  const e = engRefs.find(x=>x.id===id);
+  if (!e) return;
+  if (e.sectionImageId) await deleteImage(e.sectionImageId);
+  if (e.dxfFileId)      await deleteImage(e.dxfFileId);
+  await dbDelete('engRefs', id);
+  engRefs = engRefs.filter(x=>x.id!==id);
+  renderEngList();
+  showToast('🗑 تم حذف المرجع');
+}
+
+async function downloadDxf(id) {
+  const e = engRefs.find(x=>x.id===id);
+  if (!e?.dxfFileId) return;
+  const rec = await dbGet('images', e.dxfFileId);
+  if (!rec) return;
+  const url = URL.createObjectURL(rec.blob);
+  const a = document.createElement('a');
+  a.href=url; a.download=(e.dxfName||'file.dxf'); a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+/* ─────────────────────────────────────────────────────────
+   9. BACKUP & RESTORE
+───────────────────────────────────────────────────────── */
+async function exportBackup() {
+  showToast('⏳ جاري إنشاء النسخة الاحتياطية...');
+  try {
+    // serialize all profiles with embedded image base64
+    const profilesOut = [];
+    for (const p of profiles) {
+      let imageB64 = null;
+      if (p.imageId) {
+        const rec = await dbGet('images', p.imageId);
+        if (rec) imageB64 = await blobToB64(rec.blob);
+      }
+      profilesOut.push({...p, _imageB64: imageB64});
+    }
+
+    const engOut = [];
+    for (const e of engRefs) {
+      let sectionB64=null, dxfB64=null;
+      if (e.sectionImageId) {
+        const r=await dbGet('images',e.sectionImageId); if(r) sectionB64=await blobToB64(r.blob);
+      }
+      if (e.dxfFileId) {
+        const r=await dbGet('images',e.dxfFileId); if(r) dxfB64=await blobToB64(r.blob);
+      }
+      engOut.push({...e, _sectionB64:sectionB64, _dxfB64:dxfB64});
+    }
+
+    const backup = {
+      version:  2,
+      exportedAt: new Date().toISOString(),
+      profiles:   profilesOut,
+      engRefs:    engOut
+    };
+
+    const json = JSON.stringify(backup);
+    const blob = new Blob([json], {type:'application/json'});
+    const url  = URL.createObjectURL(blob);
+    const today = new Date().toISOString().split('T')[0];
+    const a = document.createElement('a');
+    a.href=url; a.download='AluQC-backup-'+today+'.json'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+    showToast('✅ تم تصدير النسخة الاحتياطية');
+  } catch(e) {
+    showToast('خطأ: '+e.message,'error');
+  }
+}
+
+document.getElementById('import-backup-file').addEventListener('change', async function(ev){
+  const file = ev.target.files[0];
+  if (!file) return;
+  ev.target.value='';
+  try {
+    const text = await file.text();
+    importPendingData = JSON.parse(text);
+    document.getElementById('modal-import').classList.add('open');
+  } catch(e){
+    showToast('ملف غير صالح','error');
+  }
+});
+
+async function doImport() {
+  closeModal('modal-import');
+  if (!importPendingData) return;
+  showToast('⏳ جاري الاستيراد...');
+  try {
+    const data = importPendingData;
+    let count=0;
+    // import profiles
+    for (const p of (data.profiles||[])) {
+      let imageId = p.imageId || null;
+      if (p._imageB64) {
+        const blob = b64toBlob(p._imageB64,'image/jpeg');
+        imageId = p.imageId || ('img_'+Date.now()+'_'+Math.random().toString(36).slice(2,5));
+        await dbPut('images',{id:imageId,blob});
+      }
+      const {_imageB64,...clean} = p;
+      await dbPut('profiles',{...clean, imageId});
+      count++;
+    }
+    // import eng refs
+    for (const e of (data.engRefs||[])) {
+      let sectionImageId=e.sectionImageId||null, dxfFileId=e.dxfFileId||null;
+      if (e._sectionB64) {
+        const blob=b64toBlob(e._sectionB64,'image/jpeg');
+        sectionImageId=e.sectionImageId||'img_sec_'+Date.now();
+        await dbPut('images',{id:sectionImageId,blob});
+      }
+      if (e._dxfB64) {
+        const blob=b64toBlob(e._dxfB64,'application/dxf');
+        dxfFileId=e.dxfFileId||'dxf_'+Date.now();
+        await dbPut('images',{id:dxfFileId,blob});
+      }
+      const {_sectionB64,_dxfB64,...cleanE}=e;
+      await dbPut('engRefs',{...cleanE,sectionImageId,dxfFileId});
+    }
+    await loadProfiles();
+    await loadEngRefs();
+    renderList();
+    renderEngList();
+    updateStats();
+    showToast('✅ تم استيراد '+count+' بروفيل');
+    importPendingData=null;
+  } catch(e){
+    showToast('خطأ في الاستيراد: '+e.message,'error');
+  }
+}
+
+/* ─────────────────────────────────────────────────────────
+   10. EXCEL EXPORT
+───────────────────────────────────────────────────────── */
+function exportExcel() {
+  if (!profiles.length) { showToast('لا توجد بيانات للتصدير','warn'); return; }
+  try {
+    const rows = profiles.map((p,i)=>{
+      const gapsSummary = (p.gaps&&p.gaps.length)
+        ? p.gaps.map((g,gi)=> g.isRef ? `خ${gi+1}:مرجع` : `خ${gi+1}:${g.value>0?'+':''}${g.value}م`).join(' | ')
+        : '';
+      return {
+        'رقم':           i+1,
+        'اسم البروفيل': p.name,
+    'السلسلة':       p.series||'',
+        'المكبس':        p.press||'',
+        'الخرجات':       p.exits||'',
+        'التفوتات':      gapsSummary,
+        'الملاحظات':     p.notes||'',
+        'التاريخ':       fmtDate(p.date),
+        'صورة':          p.imageId?'✅':'❌'
+      };
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols']=[{wch:4},{wch:22},{wch:12},{wch:14},{wch:7},{wch:7},{wch:30},{wch:30},{wch:22},{wch:6}];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'البروفيلات');
+    if (engRefs.length) {
+      const er = engRefs.map(e=>({'المرجع':e.ref,'ملف DXF':e.dxfName||''}));
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(er),'المراجع الهندسية');
+    }
+    // اسم الملف: التاريخ بالعربي
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2,'0');
+    const mm = String(now.getMonth()+1).padStart(2,'0');
+    const yy = now.getFullYear();
+    const fileName = `بروفيلات-QC-${dd}-${mm}-${yy}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+    showToast('✅ تم تصدير '+profiles.length+' بروفيل');
+  } catch(e){ showToast('خطأ: '+e.message,'error'); }
+}
+
+/* ─────────────────────────────────────────────────────────
+   11. STATS
+───────────────────────────────────────────────────────── */
+async function updateStats() {
+  document.getElementById('st-profiles').textContent = profiles.length;
+  document.getElementById('st-engrefs').textContent  = engRefs.length;
+  if (navigator.storage && navigator.storage.estimate) {
+    const {usage,quota} = await navigator.storage.estimate();
+    const usedMB  = (usage/1024/1024).toFixed(1);
+    const quotaMB = (quota/1024/1024).toFixed(0);
+    const pct     = Math.min(100,(usage/quota*100)).toFixed(1);
+    document.getElementById('st-storage-text').textContent = usedMB+'MB / '+quotaMB+'MB';
+    document.getElementById('st-storage-bar').style.width = pct+'%';
+  }
+}
+
+async function confirmClearAll() {
+  document.getElementById('modal-clear').classList.add('open');
+}
+
+async function clearAllData() {
+  closeModal('modal-clear');
+  await dbClear('profiles');
+  await dbClear('engRefs');
+  await dbClear('images');
+  profiles=[]; engRefs=[];
+  renderList(); renderEngList(); updateStats();
+  showToast('🗑 تم حذف كل البيانات');
+}
+
+/* ─────────────────────────────────────────────────────────
+   12. PHOTO / FILE HELPERS
+───────────────────────────────────────────────────────── */
+function openCam(inputId)  { document.getElementById(inputId).click(); }
+function openFile(inputId) { document.getElementById(inputId).click(); }
+
+function handleImgInput(e, zoneId, overlayId, isEng=false) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    compressImg(ev.target.result, 900, 0.78, compressed => {
+      if (isEng) pendingEngImgDataUrl = compressed;
+      else       pendingImageDataUrl  = compressed;
+      setPhotoPreview(zoneId, overlayId, compressed);
+    });
+  };
+  reader.readAsDataURL(file);
+  e.target.value='';
+}
+
+function handleDxfFile(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const b64 = ev.target.result.split(',')[1];
+    pendingDxfFileData = {name:file.name, base64:b64};
+    document.getElementById('ef-dxf-name-display').textContent = file.name;
+    if (!document.getElementById('ef-dxf-name').value) {
+      document.getElementById('ef-dxf-name').value = file.name;
+    }
+  };
+  reader.readAsDataURL(file);
+  e.target.value='';
+}
+
+function compressImg(dataUrl, maxW, q, cb) {
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    let w=img.width, h=img.height;
+    if (w>maxW){h=Math.round(h*maxW/w);w=maxW;}
+    canvas.width=w; canvas.height=h;
+    canvas.getContext('2d').drawImage(img,0,0,w,h);
+    cb(canvas.toDataURL('image/jpeg',q));
+  };
+  img.src=dataUrl;
+}
+
+function resetPhotoZone(zoneId, overlayId) {
+  const zone = document.getElementById(zoneId);
+  const overlay = document.getElementById(overlayId);
+  zone.classList.remove('has-photo');
+  const existing = zone.querySelector('img.pz-preview');
+  if (existing) existing.remove();
+  if (overlay) { overlay.style.display=''; overlay.querySelector('.pz-icon').textContent='📷'; }
+}
+
+function setPhotoPreview(zoneId, overlayId, url) {
+  const zone = document.getElementById(zoneId);
+  const overlay = document.getElementById(overlayId);
+  zone.classList.add('has-photo');
+  let img = zone.querySelector('img.pz-preview');
+  if (!img){ img=document.createElement('img'); img.className='pz-preview'; zone.insertBefore(img,overlay); }
+  img.src=url;
+  if (overlay) { overlay.querySelector('.pz-icon').textContent='✏️'; }
+}
+
+/* wire up file inputs */
+document.getElementById('f-img-cam').addEventListener('change',  e=>handleImgInput(e,'pz-main','pz-overlay',false));
+document.getElementById('f-img-lib').addEventListener('change',  e=>handleImgInput(e,'pz-main','pz-overlay',false));
+document.getElementById('ef-dxf-file').addEventListener('change',handleDxfFile);
+
+/* ─────────────────────────────────────────────────────────
+   SCAN — IMAGE SIMILARITY via Claude AI
+───────────────────────────────────────────────────────── */
+let scanImageDataUrl = null;
+
+function handleScanImg(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    compressImg(ev.target.result, 900, 0.82, compressed => {
+      scanImageDataUrl = compressed;
+      // show preview in zone
+      const zone = document.getElementById('scan-zone');
+      const overlay = document.getElementById('sc-overlay');
+      zone.classList.add('has-img');
+      let img = zone.querySelector('img.sc-preview');
+      if (!img){ img=document.createElement('img'); img.className='sc-preview'; zone.insertBefore(img,overlay); }
+      img.src = compressed;
+      overlay.querySelector('.sc-icon').textContent = '✏️';
+      // reset results
+      document.getElementById('scan-results').style.display='none';
+      document.getElementById('scan-results').innerHTML='';
+      // enable button
+      document.getElementById('scan-go-btn').disabled = false;
+    });
+  };
+  reader.readAsDataURL(file);
+  e.target.value='';
+}
+
+document.getElementById('scan-img-cam').addEventListener('change', handleScanImg);
+document.getElementById('scan-img-lib').addEventListener('change', handleScanImg);
+
+/* ⚠️ ضع هنا رابط الـ Worker بعد إنشائه، مثال:
+   const PROXY_URL = 'https://alu-qc-proxy.YOUR-NAME.workers.dev'; */
+const PROXY_URL = 'PASTE_YOUR_CLOUDFLARE_WORKER_URL_HERE';
+
+async function runScan() {
+  if (!scanImageDataUrl) { showToast('⚠️ اختر صورة أولاً','warn'); return; }
+  if (!profiles.length)  { showToast('⚠️ لا توجد بروفيلات محفوظة للمقارنة','warn'); return; }
+
+  const btn = document.getElementById('scan-go-btn');
+  const spinner = document.getElementById('scan-spinner');
+  const resultsDiv = document.getElementById('scan-results');
+
+  btn.disabled = true;
+  spinner.classList.add('show');
+  resultsDiv.style.display='none';
+  resultsDiv.innerHTML='';
+
+  try {
+    // Build a text catalogue of all profiles (with any stored image info)
+    const catalogue = profiles.map((p,i)=>
+      `[${i+1}] ID:${p.id} | اسم:${p.name} | مكبس:${p.press||'—'} | لديه صورة:${p.imageId?'نعم':'لا'} | ملاحظات:${p.notes||'—'}`
+    ).join('\n');
+
+    // Build content array — scan image + catalogue description
+    const userContent = [
+      {
+        type: 'image',
+        source: { type: 'base64', media_type: 'image/jpeg', data: scanImageDataUrl.split(',')[1] }
+      },
+      {
+        type: 'text',
+        text: `أنت نظام مقارنة بروفيلات ألمنيوم خبير. المستخدم يصور مقطع بروفيل ألمنيوم بالكاميرا.
+لديك قائمة البروفيلات المحفوظة:
+${catalogue}
+
+المطلوب:
+1. حلّل شكل المقطع الظاهر في الصورة (الهيكل العام، الشكل، التعقيد، الحواف، الفتحات).
+2. قارن هذا الوصف مع كل بروفيل في القائمة بناءً على الاسم والملاحظات.
+3. رتّب أفضل 3 تطابقات محتملة.
+
+أجب فقط بـ JSON على هذا الشكل (لا تكتب أي شيء آخر):
+{
+  "description": "وصف مختصر للمقطع الظاهر في الصورة بالعربية (جملة واحدة)",
+  "matches": [
+    {"rank":1,"id":"ID_هنا","score":85,"reason":"سبب التطابق بالعربية"},
+    {"rank":2,"id":"ID_هنا","score":70,"reason":"سبب التطابق بالعربية"},
+    {"rank":3,"id":"ID_هنا","score":55,"reason":"سبب التطابق بالعربية"}
+  ]
+}`
+      }
+    ];
+
+    const response = await fetch(PROXY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 600,
+        messages: [{ role: 'user', content: userContent }]
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || 'API error');
+
+    const rawText = data.content.map(b=>b.text||'').join('').trim();
+    // strip any markdown fences
+    const jsonStr = rawText.replace(/^```json\s*/,'').replace(/^```\s*/,'').replace(/```\s*$/,'').trim();
+    const result = JSON.parse(jsonStr);
+
+    spinner.classList.remove('show');
+    renderScanResults(result);
+
+  } catch(err) {
+    spinner.classList.remove('show');
+    showToast('خطأ في التحليل: ' + err.message, 'error');
+    btn.disabled = false;
+  }
+}
+
+async function renderScanResults(result) {
+  const div = document.getElementById('scan-results');
+  div.style.display='flex';
+
+  let html = `<div class="scan-result-title">📋 ${result.description||'نتائج المقارنة'}</div>`;
+
+  if (!result.matches || !result.matches.length) {
+    html += `<div class="scan-no-profiles">لم يتم العثور على تطابق واضح. حاول بصورة أوضح.</div>`;
+    div.innerHTML = html;
+    return;
+  }
+
+  const rankLabels = ['🥇','🥈','🥉'];
+
+  for (const m of result.matches.slice(0,3)) {
+    const profile = profiles.find(p=>p.id===m.id);
+    if (!profile) continue;
+    const rankClass = 'rank-'+m.rank;
+    html += `<div class="match-card ${rankClass}" onclick="openDetail('${profile.id}')">
+      <div class="match-rank">${rankLabels[m.rank-1]||m.rank}</div>
+      <div class="match-thumb-ph" id="scan-thumb-${profile.id}">⬡</div>
+      <div class="match-info">
+        <div class="match-name">${esc(profile.name)}</div>
+        <div class="match-ref"># ${esc(profile.ref)} ${profile.press?'— '+profile.press:''}</div>
+        <div class="match-score">تطابق <span>${m.score||'?'}%</span> — ${esc(m.reason||'')}</div>
+      </div>
+    </div>`;
+  }
+
+  div.innerHTML = html;
+
+  // lazy load thumbnails
+  for (const m of result.matches.slice(0,3)) {
+    const profile = profiles.find(p=>p.id===m.id);
+    if (!profile || !profile.imageId) continue;
+    getImageURL(profile.imageId).then(url => {
+      if (!url) return;
+      const ph = document.getElementById('scan-thumb-'+profile.id);
+      if (!ph) return;
+      const img = document.createElement('img');
+      img.className='match-thumb'; img.src=url;
+      ph.replaceWith(img);
+    });
+  }
+
+  document.getElementById('scan-go-btn').disabled = false;
+}
+
+/* ─────────────────────────────────────────────────────────
+   13. UTILITIES
+───────────────────────────────────────────────────────── */
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmtDate(iso){ return new Date(iso).toLocaleDateString('ar-DZ',{year:'numeric',month:'short',day:'numeric'}); }
+
+function dataURLtoBlob(dataUrl) {
+  const [header,data] = dataUrl.split(',');
+  const mime = header.match(/:(.*?);/)[1];
+  return b64toBlob(data, mime);
+}
+function b64toBlob(b64, mime='') {
+  const byteChars = atob(b64);
+  const arr = new Uint8Array(byteChars.length);
+  for(let i=0;i<byteChars.length;i++) arr[i]=byteChars.charCodeAt(i);
+  return new Blob([arr],{type:mime});
+}
+function blobToB64(blob) {
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=e=>res(e.target.result.split(',')[1]);
+    r.onerror=rej;
+    r.readAsDataURL(blob);
+  });
+}
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent=msg;
+  t.className='toast '+(type==='error'?'error':type==='warn'?'warn':'');
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+function dismissInstall() {
+  localStorage.setItem('ib_dismissed','1');
+  document.getElementById('install-banner').style.display='none';
+}
+function checkInstallBanner() {
+  const isIOS = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
+  const isStandalone = window.navigator.standalone===true;
+  if (isIOS && !isStandalone && !localStorage.getItem('ib_dismissed')) {
+    document.getElementById('install-banner').style.display='flex';
+  }
+}
+
+/* search inputs */
+document.getElementById('search-inp').addEventListener('input', renderList);
+document.getElementById('eng-search-inp').addEventListener('input', renderEngList);
+
+
+/* ─────────────────────────────────────────────────────────
+   TOGGLE FEATURES (سلسلة / خرجات / تفوتات)
+───────────────────────────────────────────────────────── */
+function applySw(name, val) {
+  const sw = document.getElementById('sw-'+name);
+  if (!sw) return;
+  sw.classList.toggle('on', val);
+  const field = document.getElementById('field-'+name);
+  if (field) field.style.display = val ? '' : 'none';
+}
+
+
+function selectPost(n) {
+  selectedPost = n;
+  renderPostChips();
+}
+function renderPostChips() {
+  [1,2,3].forEach(n=>{
+    const el = document.getElementById('pc-'+n);
+    if (!el) return;
+    el.classList.remove('sel-p1','sel-p2','sel-p3');
+    if (selectedPost===n) el.classList.add('sel-p'+n);
+  });
+}
+function toggleFeature(name) {
+  if (name==='post') {
+    ftPost=!ftPost; applySw('post',ftPost);
+    if (!ftPost) { selectedPost=0; renderPostChips(); }
+  }
+  else if (name==='series') { ftSeries=!ftSeries; applySw('series',ftSeries); }
+  else if (name==='exits') {
+    ftExits=!ftExits; applySw('exits',ftExits);
+    if (!ftExits) { selectedExits=0; ftGaps=false; applySw('gaps',false); }
+    renderExitChips(); renderGapsInputs([]);
+  }
+  else if (name==='gaps') {
+    ftGaps=!ftGaps; applySw('gaps',ftGaps);
+    if (ftGaps) renderGapsInputs([]);
+  }
+}
+
+function selectExits(n) {
+  selectedExits = n;
+  renderExitChips();
+  if (ftGaps) renderGapsInputs([]);
+}
+
+function renderExitChips() {
+  document.querySelectorAll('.exit-chip').forEach((c,i)=>{
+    c.classList.toggle('sel', i+1===selectedExits);
+  });
+  // إذا خرجة واحدة → أخفِ تفوتات
+  const gapsToggle = document.querySelector('[onclick="toggleFeature(\'gaps\')"]')?.closest('.toggle-row')?.parentElement;
+  if (selectedExits<=1) {
+    if (ftGaps) { ftGaps=false; applySw('gaps',false); }
+  }
+}
+
+function renderGapsInputs(existing) {
+  const wrap = document.getElementById('gaps-inputs-wrap');
+  if (!wrap || !ftGaps || selectedExits<2) { if(wrap) wrap.innerHTML=''; return; }
+
+  // خرجة 1 هي مرجع افتراضياً إذا خرجتان، وإلا يختار المستخدم
+  let refIdx = existing.findIndex(g=>g.isRef);
+  if (refIdx===-1) refIdx = (selectedExits===2) ? 0 : 1; // الخرجة الأولى أو الثانية
+
+  let html2 = `<div class="gap-title">↔️ اختر الخرجة المرجعية وأدخل التفوتات</div>`;
+
+  // زر لاختيار المرجع
+  html2 += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">`;
+  for (let i=0;i<selectedExits;i++) {
+    html2 += `<button onclick="setGapRef(${i})" id="gap-ref-btn-${i}"
+      style="flex:1;min-width:60px;border:1px solid var(--border);border-radius:var(--r-sm);
+      padding:6px;font-size:13px;background:var(--surface3);color:var(--text2);
+      transition:all .15s;" class="gap-ref-sel-btn">خرجة ${i+1}</button>`;
+  }
+  html2 += `</div>`;
+
+  // حقول الإدخال
+  html2 += `<div id="gap-fields-wrap" style="display:flex;flex-direction:column;gap:8px;"></div>`;
+  wrap.innerHTML = html2;
+
+  currentGapRef = refIdx;
+  renderGapFields(existing);
+  updateRefBtns();
+}
+
+let currentGapRef = 0;
+function setGapRef(idx) {
+  currentGapRef = idx;
+  updateRefBtns();
+  renderGapFields([]);
+}
+function updateRefBtns() {
+  document.querySelectorAll('.gap-ref-sel-btn').forEach((b,i)=>{
+    b.style.background   = i===currentGapRef ? 'rgba(61,214,140,.18)' : 'var(--surface3)';
+    b.style.color        = i===currentGapRef ? 'var(--teal)'          : 'var(--text2)';
+    b.style.borderColor  = i===currentGapRef ? 'rgba(61,214,140,.4)'  : 'var(--border)';
+  });
+}
+function renderGapFields(existing) {
+  const wrap = document.getElementById('gap-fields-wrap');
+  if (!wrap) return;
+  let h='';
+  for (let i=0;i<selectedExits;i++) {
+    if (i===currentGapRef) {
+      h+=`<div class="gap-row">
+        <span style="font-size:13px;color:var(--text2);">خرجة ${i+1}</span>
+        <span class="gap-ref-badge">✓ مرجع</span>
+      </div>`;
+    } else {
+      const val = existing[i]?.value||'';
+      h+=`<div class="gap-row">
+        <span style="font-size:13px;color:var(--text2);min-width:55px;">خرجة ${i+1}</span>
+        <div class="gap-inp-wrap">
+          <input type="number" step="0.1" id="gap-inp-${i}" value="${val}"
+            placeholder="0.0" style="width:70px;">
+          <span class="gap-unit">م (+ أسرع / − أبطأ)</span>
+        </div>
+      </div>`;
+    }
+  }
+  wrap.innerHTML=h;
+}
+
+function collectGaps() {
+  const arr=[];
+  for (let i=0;i<selectedExits;i++) {
+    if (i===currentGapRef) { arr.push({isRef:true, value:0}); }
+    else {
+      const inp = document.getElementById('gap-inp-'+i);
+      arr.push({isRef:false, value: inp ? parseFloat(inp.value)||0 : 0});
+    }
+  }
+  return arr;
+}
+
+/* ─────────────────────────────────────────────────────────
+   14. BOOT
+───────────────────────────────────────────────────────── */
+
+/* ─────────────────────────────────────────────
+   ENG IMAGE SYSTEM
+───────────────────────────────────────────── */
+let currentEngImgTarget   = null;
+let pendingDxfSecDataUrl  = null;
+let pendingAutocadDataUrl = null;
+let pendingSolidDataUrl   = null;
+
+const ENG_PICKER_TITLES = {
+  dxfsec:  'صورة مقطع DXF',
+  autocad: 'أبعاد AutoCAD',
+  solid:   'رسم SolidWorks',
+};
+const ENG_PICKER_INPUTS = {
+  dxfsec:  { cam:'ei-dxfsec-cam',  lib:'ei-dxfsec-lib'  },
+  autocad: { cam:'ei-autocad-cam', lib:'ei-autocad-lib' },
+  solid:   { cam:'ei-solid-cam',   lib:'ei-solid-lib'   },
+};
+
+function openEngImgPicker(target) {
+  currentEngImgTarget = target;
+  document.getElementById('eng-picker-title').textContent =
+    ENG_PICKER_TITLES[target] || 'رفع صورة';
+  document.getElementById('eng-img-picker-modal').classList.add('open');
+}
+function doEngImgPick(src) {
+  closeModal('eng-img-picker-modal');
+  if (!currentEngImgTarget) return;
+  const inp = ENG_PICKER_INPUTS[currentEngImgTarget];
+  if (inp) document.getElementById(src==='cam'?inp.cam:inp.lib).click();
+}
+function handleEngImgFile(e, target) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    compressImg(ev.target.result, 1200, 0.85, compressed => {
+      if      (target==='dxfsec')  pendingDxfSecDataUrl  = compressed;
+      else if (target==='autocad') pendingAutocadDataUrl = compressed;
+      else if (target==='solid')   pendingSolidDataUrl   = compressed;
+      setEngZonePreview('epz-'+target, compressed);
+      updateEngVerifyStatus();
+    });
+  };
+  reader.readAsDataURL(file);
+  e.target.value='';
+}
+function setEngZonePreview(zoneId, url) {
+  const zone = document.getElementById(zoneId);
+  if (!zone) return;
+  zone.classList.add('has-img');
+  let img = zone.querySelector('img.epz-preview');
+  if (!img) {
+    img = document.createElement('img');
+    img.className='epz-preview';
+    zone.insertBefore(img, zone.firstChild);
+  }
+  img.src = url;
+  // update label
+  const lbl = zone.querySelector('.epz-lbl');
+  if (lbl) lbl.textContent='اضغط لتغيير';
+}
+function resetEngZone(zoneId) {
+  const zone = document.getElementById(zoneId);
+  if (!zone) return;
+  zone.classList.remove('has-img');
+  const img = zone.querySelector('img.epz-preview');
+  if (img) img.remove();
+}
+function updateEngVerifyStatus() {
+  const hasA = document.getElementById('epz-autocad')?.classList.contains('has-img');
+  const hasS = document.getElementById('epz-solid')?.classList.contains('has-img');
+  const dot  = document.getElementById('ef-verify-dot');
+  const txt  = document.getElementById('ef-verify-text');
+  if (!dot||!txt) return;
+  if (hasA && hasS) {
+    dot.style.background='var(--teal)';
+    txt.textContent='✅ AutoCAD + SolidWorks جاهزتان';
+    txt.style.color='var(--teal)';
+  } else if (hasA||hasS) {
+    dot.style.background='var(--gold)';
+    txt.textContent= hasA?'⚠️ AutoCAD فقط — أضف SolidWorks':'⚠️ SolidWorks فقط — أضف AutoCAD';
+    txt.style.color='var(--gold)';
+  } else {
+    dot.style.background='var(--surface3)';
+    txt.textContent='لم يتم رفع صور التحقق';
+    txt.style.color='var(--text2)';
+  }
+}
+
+/* wire file inputs */
+function wireEngImgInputs() {
+  const pairs = [
+    ['ei-dxfsec-cam','dxfsec'],['ei-dxfsec-lib','dxfsec'],
+    ['ei-autocad-cam','autocad'],['ei-autocad-lib','autocad'],
+    ['ei-solid-cam','solid'],['ei-solid-lib','solid'],
+  ];
+  pairs.forEach(([id,target])=>{
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', e=>handleEngImgFile(e,target));
+  });
+}
+
+/* loadVerifyImagesInCard */
+async function loadVerifyImagesInCard(e) {
+  const wrap = document.getElementById('eng-verify-wrap-'+e.id);
+  if (!wrap) return;
+  const hasDxf  = !!e.sectionImageId;
+  const hasAuto = !!e.autocadImageId;
+  const hasSol  = !!e.solidImageId;
+  if (!hasDxf && !hasAuto && !hasSol) return;
+
+  let html2='<div style="padding:8px 14px;display:flex;flex-direction:column;gap:8px;">';
+  if (hasDxf) {
+    const url=await getImageURL(e.sectionImageId);
+    if (url) html2+=`<div>
+      <div style="font-size:10px;color:var(--text2);margin-bottom:4px;">📐 مقطع DXF</div>
+      <img src="${url}" onclick="openImgViewer('${url}','مقطع DXF')"
+        style="width:100%;max-height:110px;object-fit:contain;border-radius:var(--r-sm);
+        cursor:zoom-in;border:1px solid var(--border);background:var(--surface2);">
+    </div>`;
+  }
+  if (hasAuto||hasSol) {
+    const badge=(hasAuto&&hasSol)
+      ?'<span style="font-size:11px;font-weight:600;color:var(--teal);background:rgba(61,214,140,.13);padding:2px 9px;border-radius:20px;border:1px solid rgba(61,214,140,.3);">✅ AutoCAD + SolidWorks</span>'
+      :'<span style="font-size:11px;font-weight:600;color:var(--gold);background:rgba(240,165,0,.12);padding:2px 9px;border-radius:20px;border:1px solid rgba(240,165,0,.3);">⚠️ تحقق جزئي</span>';
+    html2+=`<div>${badge}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">`;
+    if (hasAuto){const url=await getImageURL(e.autocadImageId);if(url) html2+=`<div><div style="font-size:10px;color:var(--text2);margin-bottom:3px;">📐 AutoCAD</div><img src="${url}" onclick="openImgViewer('${url}','أبعاد AutoCAD')" style="width:100%;height:75px;object-fit:cover;border-radius:var(--r-sm);cursor:zoom-in;border:1px solid var(--border);"></div>`;}
+    if (hasSol){const url=await getImageURL(e.solidImageId);if(url) html2+=`<div><div style="font-size:10px;color:var(--text2);margin-bottom:3px;">🧊 SolidWorks</div><img src="${url}" onclick="openImgViewer('${url}','رسم SolidWorks')" style="width:100%;height:75px;object-fit:cover;border-radius:var(--r-sm);cursor:zoom-in;border:1px solid var(--border);"></div>`;}
+    html2+='</div>';
+  }
+  html2+='</div>';
+  wrap.innerHTML=html2;
+}
+
+function openImgViewer(url,title){
+  document.getElementById('img-viewer-img').src=url;
+  document.getElementById('img-viewer-title').textContent=title;
+  const iv=document.getElementById('img-viewer'); iv.style.display='flex'; iv.classList.add('open');
+}
+function closeImgViewer(){
+  const iv2=document.getElementById('img-viewer'); iv2.style.display='none'; iv2.classList.remove('open');
+  document.getElementById('img-viewer-img').src='';
+}
+
+
+/* ─────────────────────────────────────────────────────────
+   DAY FILTER
+───────────────────────────────────────────────────────── */
+// (moved to STATE)
+
+function toLocalDateStr(isoStr) {
+  const d = new Date(isoStr);
+  return d.getFullYear() + '-' +
+    String(d.getMonth()+1).padStart(2,'0') + '-' +
+    String(d.getDate()).padStart(2,'0');
+}
+function todayStr() {
+  return toLocalDateStr(new Date().toISOString());
+}
+
+function setDayFilter(val) {
+  activeDayFilter = val;
+  // تحديث أزرار
+  document.querySelectorAll('.df-btn').forEach(b => b.classList.remove('active'));
+  if (val === 'all')       document.getElementById('df-all')?.classList.add('active');
+  else if (val==='today')  document.getElementById('df-today')?.classList.add('active');
+  else if (val==='deferred') document.getElementById('df-deferred')?.classList.add('active');
+  else {
+    const btn = document.getElementById('df-day-'+val);
+    if (btn) btn.classList.add('active');
+  }
+  renderList();
+}
+
+function buildDayFilterBar() {
+  // اجمع أيام فريدة من البروفيلات مرتبة تنازلياً
+  const today = todayStr();
+  const days  = [...new Set(profiles.map(p => toLocalDateStr(p.date)))]
+    .sort((a,b) => b.localeCompare(a));
+
+  const wrap = document.getElementById('df-days');
+  if (!wrap) return;
+
+  wrap.innerHTML = days.map(d => {
+    if (d === today) return ''; // اليوم موجود كزر ثابت
+    const label = fmtDateShort(d);
+    return `<button class="df-btn ${activeDayFilter===d?'active':''}"
+      id="df-day-${d}" onclick="setDayFilter('${d}')">${label}</button>`;
+  }).join('');
+}
+
+function fmtDateShort(dateStr) {
+  const d   = new Date(dateStr + 'T12:00:00');
+  const now = new Date();
+  const diff = Math.floor((now - d) / 86400000);
+  if (diff === 1) return '📅 أمس';
+  if (diff <= 6)  return '📅 ' + d.toLocaleDateString('ar-DZ',{weekday:'short'});
+  return '📅 ' + d.toLocaleDateString('ar-DZ',{month:'short',day:'numeric'});
+}
+
+
+/* ─────────────────────────────────────────────────────────
+   NOTES SYSTEM
+───────────────────────────────────────────────────────── */
+const NOTE_TYPES = {
+  'none':        { label:'بدون ملاحظة',            badge:'' },
+  'no-drawing':  { label:'لا يوجد رسم',             badge:'🚫 لا يوجد رسم' },
+  'no-ascona':   { label:'لا يوجد مرجع Ascona',     badge:'⚠️ لا يوجد مرجع Ascona' },
+  'inspector':   { label:'ملاحظة مراقب الجودة',     badge:'👁 ملاحظة مراقب الجودة' },
+};
+
+function selectNote(type) {
+  // تحديث hidden input
+  document.getElementById('f-note-type').value = type;
+  // تحديث الـ chips
+  document.querySelectorAll('.note-chip').forEach(c => c.classList.remove('selected'));
+  const chip = document.getElementById('nc-'+type);
+  if (chip) chip.classList.add('selected');
+  // إظهار/إخفاء textarea
+  const customWrap = document.getElementById('notes-custom-wrap');
+  if (customWrap) customWrap.style.display = type==='inspector' ? '' : 'none';
+  if (type !== 'inspector') {
+    const ta = document.getElementById('f-notes');
+    if (ta) ta.value = '';
+  }
+}
+
+function initNotesForm(noteType, notesText) {
+  selectNote(noteType || 'none');
+  const ta = document.getElementById('f-notes');
+  if (ta) ta.value = notesText || '';
+}
+
+function getNoteDisplay(p) {
+  const type = p.noteType || 'none';
+  if (type === 'none') return null;
+  if (type === 'inspector') {
+    return { cls:'bn-inspector', text:'👁 ' + (p.notes||'ملاحظة مراقب الجودة') };
+  }
+  if (type === 'no-drawing')  return { cls:'bn-no-drawing', text:'🚫 لا يوجد رسم — مؤجلة' };
+  if (type === 'no-ascona')   return { cls:'bn-no-ascona',  text:'⚠️ لا يوجد مرجع Ascona' };
+  return null;
+}
+
+async function boot() {
+  try {
+    await openDB();
+    await loadProfiles();
+    await loadEngRefs();
+    renderList();
+    checkMigration();
+    checkInstallBanner();
+    wireEngImgInputs();
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    }
+  } catch(e) {
+    showToast('خطأ في التشغيل: '+e.message,'error');
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
